@@ -16,6 +16,7 @@ import tempfile
 from typing import Any
 
 DEFAULT_CLI = "grok"
+DEFAULT_AGY_MODEL = "gemini-4-hydrogen-high"
 SUPPORTED_CLIS = ("grok", "agy")
 
 
@@ -65,6 +66,7 @@ def _extract_json(raw: str) -> Any:
 
 def _schema_instruction(schema: dict[str, Any]) -> str:
     return f"""\
+Do not call any tools or inspect any files; use only the information in the prompt above.
 Respond with ONLY a JSON object matching this JSON Schema (no markdown fences, no commentary):
 {json.dumps(schema, indent=2)}
 """
@@ -107,8 +109,11 @@ def _run_grok(args: list[str], prompt: str, *, max_turns: int = 1) -> str:
 def _run_agy(prompt: str) -> str:
     """Run agy headless print mode (plan) and return stdout text."""
     timeout = (os.environ.get("ZSH_AI_PRINT_TIMEOUT") or "5m").strip() or "5m"
+    model = (os.environ.get("ZSH_AI_MODEL") or DEFAULT_AGY_MODEL).strip() or DEFAULT_AGY_MODEL
     cmd = [
         "agy",
+        "--model",
+        model,
         "--mode",
         "plan",
         "--print-timeout",
@@ -116,12 +121,20 @@ def _run_agy(prompt: str) -> str:
         "--print",
         prompt,
     ]
+    # Strip parent Antigravity session IPC variables so child agy runs in isolation.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("ANTIGRAVITY_") or k == "ANTIGRAVITY_APP_DATA_DIR"
+    }
     try:
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
             check=True,
+            env=env,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.CalledProcessError as e:
         raise RuntimeError(
@@ -147,6 +160,7 @@ def call_llm(prompt: str, context: str = "", *, max_turns: int = 16) -> str:
 {context}
 
 ---
+Do not call any tools or inspect any files; use only the information in the prompt above.
 Respond with the raw Zsh completion file only.
 First line must be #compdef …; no markdown; no commentary.
 """

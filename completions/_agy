@@ -2,142 +2,466 @@
 
 _agy_models() {
   local -a models
-  models=(${(f)"$(agy models 2>/dev/null)"})
+  local id desc
+  while IFS=$'\t' read -r id desc; do
+    [[ -n $id ]] || continue
+    if [[ -n $desc ]]; then
+      models+=("${id//:/\\:}:${desc//:/\\:}")
+    else
+      models+=("${id//:/\\:}")
+    fi
+  done < <(agy models 2>/dev/null)
   _describe 'model' models
 }
 
 _agy_agents() {
   local -a agents
-  agents=(${(f)"$(agy agent 2>/dev/null)"})
+  local line
+  while IFS= read -r line; do
+    [[ -n ${line//[[:space:]]/} ]] || continue
+    agents+=("${line//:/\\:}")
+  done < <(agy agents 2>/dev/null)
   _describe 'agent' agents
 }
 
-_agy_plugin_cmds() {
-  local -a cmds
-  cmds=(
-    'list:List imported plugins'
-    'import:Import plugins from gemini or claude'
-    'install:Install a plugin'
-    'uninstall:Uninstall a plugin'
-    'enable:Enable a plugin'
-    'disable:Disable a plugin'
-    'validate:Validate a plugin'
-    'link:Generate link to a marketplace'
-    'help:Show help'
-  )
-  _describe 'plugin command' cmds
+_agy_conversations() {
+  local -a convs fields
+  local line id title
+  local pat='^[0-9a-fA-F-]{36}[[:space:]]'
+  while IFS= read -r line; do
+    if [[ $line =~ $pat ]]; then
+      fields=(${=line})
+      id=$fields[1]
+      title="${fields[7,-1]}"
+      if [[ -n $title ]]; then
+        convs+=("${id}:${title//:/\\:}")
+      else
+        convs+=("${id}")
+      fi
+    fi
+  done < <(agy conversations list --sort age --limit 0 2>/dev/null)
+  convs=(${(Oa)convs})
+  _describe -V 'conversation' convs
 }
 
-_agy_plugin() {
-  local state
+_agy_mcp_servers() {
+  local -a servers fields
+  local line
+  while IFS= read -r line; do
+    [[ $line == No\ * ]] && continue
+    fields=(${=line})
+    (( $#fields )) || continue
+    [[ $fields[1] == NAME ]] && continue
+    servers+=("${fields[1]//:/\\:}")
+  done < <(agy mcp list 2>/dev/null)
+  _describe 'mcp server' servers
+}
+
+_agy_commands() {
+  local -a commands
+  commands=(
+    'acp:Start the Agent Client Protocol (ACP) stdio server'
+    'agent:List available agents'
+    'agents:List available agents'
+    'changelog:Show changelog and release notes'
+    'conversations:Manage saved conversations (list, clean, compact)'
+    'help:Show help for subcommands'
+    'install:Configure environment paths and shell settings'
+    'mcp:Manage MCP servers (add, remove, list, enable, disable)'
+    'mic-serve:Serve the local microphone to a CLI on another host'
+    'models:List available models'
+    'plugin:Manage plugins (install, uninstall, list, enable, disable)'
+    'plugins:Alias for plugin'
+    'remote-control:Manage the remote-control background daemon (start, status, stop)'
+    'update:Update CLI'
+    'usage:Show account quota usage'
+  )
+  _describe 'command' commands
+}
+
+_agy_acp() {
   _arguments -S \
-    '1: :_agy_plugin_cmds' \
+    '*--add-dir=[Add a directory to the workspace]:directory:_files -/' \
+    '--agent=[Agent for the ACP session]:agent:_agy_agents' \
+    '--app-data-dir=[Path where application data is stored]:directory:_files -/' \
+    '--dangerously-skip-permissions[Auto-approve all tool permission requests]' \
+    '--disable-telemetry[Disable telemetry]' \
+    '--gemini-dir=[Path where Gemini files are stored]:directory:_files -/' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--ide-mcp-port=[Port for host IDE tools MCP server]:port:' \
+    '--include-default-customizations[Include default customizations]' \
+    '--log-file=[Override ACP log file path]:log file:_files' \
+    '--login[Log in with Google interactively, then exit]' \
+    '--process-per-session[Serve each session from an isolated worker process]' \
+    '--sandbox[Run in a sandbox with terminal restrictions enabled]' \
+    '--stdio[Use stdio JSON-RPC transport]'
+}
+
+_agy_agent() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_changelog() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_conversations_commands() {
+  local -a commands
+  commands=(
+    'list:List saved conversations and disk usage'
+    'clean:Delete old or specific saved conversations'
+    'compact:Shrink idle conversations, keeping the originals as backups'
+  )
+  _describe 'subcommand' commands
+}
+
+_agy_conversations_list() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--limit=[Maximum conversations to show]:count:' \
+    '--sort=[Sort order]:order:(size age)'
+}
+
+_agy_conversations_clean() {
+  _arguments -S \
+    '--dry-run[Preview matched conversations without modifying disk]' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--keep-recent=[Always keep the N most recently modified conversations]:count:' \
+    '--min-size=[Match conversations at least this size]:size:' \
+    '--older-than=[Match conversations older than duration]:duration:' \
+    '(-y --yes)'{-y,--yes}'[Skip confirmation prompt]' \
+    '*:conversation id:_agy_conversations'
+}
+
+_agy_conversations_compact() {
+  _arguments -S \
+    '--delete-backups[Delete pre-compact backups]' \
+    '--dry-run[Preview matched conversations without modifying disk]' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--undo[Restore the given conversations from their pre-compact backups]' \
+    '(-y --yes)'{-y,--yes}'[Skip confirmation prompt]' \
+    '*:conversation id:_agy_conversations'
+}
+
+_agy_conversations_cmd() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1: :_agy_conversations_commands' \
     '*:: :->args'
 
   case $state in
     args)
-      case $words[1] in
-        import)
-          _arguments -S '1: :(gemini claude)'
-          ;;
-        install)
-          _arguments -S '1: :_files'
-          ;;
-        validate)
-          _arguments -S '1: :_files -/'
-          ;;
-        uninstall|enable|disable)
-          _arguments -S '1: :'
-          ;;
-        link)
-          _arguments -S '1: :' '2: :_files'
-          ;;
-        *)
-          ;;
+      case $line[1] in
+        list) _agy_conversations_list ;;
+        clean) _agy_conversations_clean ;;
+        compact) _agy_conversations_compact ;;
       esac
       ;;
   esac
 }
 
-_agy_subcommands() {
-  local -a cmds
-  cmds=(
-    'agent:List available agents'
-    'agents:List available agents'
-    'changelog:Show changelog and release notes'
-    'help:Show help for subcommands'
-    'install:Configure environment paths and shell settings'
-    'models:List available models'
-    'plugin:Manage plugins'
-    'plugins:Alias for plugin'
-    'update:Update CLI'
-  )
-  _describe 'subcommand' cmds
+_agy_help() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:subcommand:_agy_commands'
 }
 
-_agy() {
-  local state
+_agy_install() {
+  _arguments -S \
+    '--dir=[Custom directory target to configure PATH for]:directory:_files -/' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--skip-aliases[Bypass shell profile alias purging]' \
+    '--skip-path[Bypass shell profile PATH appending]'
+}
+
+_agy_mcp_commands() {
+  local -a commands
+  commands=(
+    'add:Add or update an MCP server configuration'
+    'remove:Remove an MCP server configuration'
+    'list:List all configured MCP servers'
+    'enable:Enable an MCP server'
+    'disable:Disable an MCP server'
+  )
+  _describe 'subcommand' commands
+}
+
+_agy_mcp_add() {
+  _arguments -S -A '-*' \
+    '*'{-H+,--header=}'[HTTP header Key: Value]:header:' \
+    '*'{-e+,--env=}'[Environment variable KEY=value]:env var:' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '(-t --type)'{-t+,--type=}'[Server type]:type:(stdio http)' \
+    '1:name:' \
+    '2:command or URL:_command_names -e' \
+    '*:argument:_files'
+}
+
+_agy_mcp_remove() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:mcp server:_agy_mcp_servers'
+}
+
+_agy_mcp_list() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_mcp_enable() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:mcp server:_agy_mcp_servers'
+}
+
+_agy_mcp_disable() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:mcp server:_agy_mcp_servers'
+}
+
+_agy_mcp() {
+  local context state state_descr line
+  typeset -A opt_args
 
   _arguments -S \
-    '*--add-dir[Add a directory to the workspace (repeatable)]:directory:_files -/' \
-    '--agent[Agent for the current CLI session]: :_agy_agents' \
-    '-c[Short alias for --continue]' \
-    '--continue[Continue the most recent conversation]' \
-    '--conversation[Resume a previous conversation by ID]:conversation id:' \
-    '--dangerously-skip-permissions[Auto-approve all tool permission requests without prompting]' \
-    '--effort[Reasoning effort for the current CLI session]:effort:(low medium high)' \
-    '-i[Short alias for --prompt-interactive]' \
-    '--log-file[Override CLI log file path]:log file:_files' \
-    '--mode[Set the agent execution mode for this session]:mode:(accept-edits plan)' \
-    '--model[Model for the current CLI session]: :_agy_models' \
-    '--new-project[Create a new project for this session]' \
-    '-p[Short alias for --print]' \
-    '--print[Run a single prompt non-interactively and print the response]:prompt:' \
-    '--print-timeout[Timeout for print mode wait]:timeout:' \
-    '--project[Project ID for the current CLI session]:project id:' \
-    '--prompt[Alias for --print]:prompt:' \
-    '--prompt-interactive[Run an initial prompt interactively and continue the session]:prompt:' \
-    '--remote-control[Enable remote control mode]' \
-    '--sandbox[Run in a sandbox with terminal restrictions enabled]' \
-    '1: :_agy_subcommands' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1: :_agy_mcp_commands' \
     '*:: :->args'
 
   case $state in
     args)
-      case $words[1] in
-        agent|agents)
-          _arguments -S \
-            '(-h --help)'{-h,--help}'[Show help]'
-          ;;
-        changelog)
-          _arguments -S \
-            '(-h --help)'{-h,--help}'[Show help]'
-          ;;
-        install)
-          _arguments -S \
-            '--dir[Custom directory target to configure PATH for]:directory:_files -/' \
-            '(-h --help)'{-h,--help}'[Show help]' \
-            '--skip-aliases[Bypasses shell profile alias purging]' \
-            '--skip-path[Bypasses shell profile PATH appending]'
-          ;;
-        models)
-          _arguments -S \
-            '(-h --help)'{-h,--help}'[Show help]'
-          ;;
-        plugin|plugins)
-          _agy_plugin
-          ;;
-        update)
-          _arguments -S
-          ;;
-        help)
-          _arguments -S '1: :_agy_subcommands'
-          ;;
-        *)
-          ;;
+      case $line[1] in
+        add) _agy_mcp_add ;;
+        remove) _agy_mcp_remove ;;
+        list) _agy_mcp_list ;;
+        enable) _agy_mcp_enable ;;
+        disable) _agy_mcp_disable ;;
+      esac
+      ;;
+  esac
+}
+
+_agy_mic_serve() {
+  _arguments -S \
+    '--addr=[Address to listen on]:address:' \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_models_cmd() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_plugin_commands() {
+  local -a commands
+  commands=(
+    'list:List installed plugins'
+    'import:Import plugins from gemini or claude'
+    'install:Install a plugin'
+    'uninstall:Uninstall a plugin'
+    'enable:Enable a plugin'
+    'disable:Disable a plugin'
+    'validate:Check plugin manifest and files'
+    'link:Generate link to a marketplace'
+    'help:Show help for plugin commands'
+  )
+  _describe 'subcommand' commands
+}
+
+_agy_plugin_list() {
+  _arguments -S \
+    '--json[List installed plugins as JSON]' \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_plugin_import() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:source:(gemini claude)'
+}
+
+_agy_plugin_install() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:target:_files'
+}
+
+_agy_plugin_uninstall() {
+  _arguments -S \
+    '1:plugin name:'
+}
+
+_agy_plugin_enable() {
+  _arguments -S \
+    '1:plugin name:'
+}
+
+_agy_plugin_disable() {
+  _arguments -S \
+    '1:plugin name:'
+}
+
+_agy_plugin_validate() {
+  _arguments -S \
+    '--strict[Also fail on warnings]' \
+    '--json[Print the report as JSON]' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:target:_files'
+}
+
+_agy_plugin_link() {
+  _arguments -S \
+    '1:marketplace:' \
+    '2:target:_files'
+}
+
+_agy_plugin_help() {
+  _arguments -S \
+    '1:command:_agy_plugin_commands'
+}
+
+_agy_plugin() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1: :_agy_plugin_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        list) _agy_plugin_list ;;
+        import) _agy_plugin_import ;;
+        install) _agy_plugin_install ;;
+        uninstall) _agy_plugin_uninstall ;;
+        enable) _agy_plugin_enable ;;
+        disable) _agy_plugin_disable ;;
+        validate) _agy_plugin_validate ;;
+        link) _agy_plugin_link ;;
+        help) _agy_plugin_help ;;
+      esac
+      ;;
+  esac
+}
+
+_agy_remote_control_commands() {
+  local -a commands
+  commands=(
+    'start:Register and start the remote-control daemon'
+    'status:Show the daemon status'
+    'stop:Stop the daemon and unregister it'
+  )
+  _describe 'subcommand' commands
+}
+
+_agy_remote_control_start() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '--name=[Set the instance name shown in Remote Control]:name:' \
+    '--session[Register the daemon login-scoped instead of starting at boot]'
+}
+
+_agy_remote_control_status() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_remote_control_stop() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_remote_control() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1: :_agy_remote_control_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        start) _agy_remote_control_start ;;
+        status) _agy_remote_control_status ;;
+        stop) _agy_remote_control_stop ;;
+      esac
+      ;;
+  esac
+}
+
+_agy_update() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_agy_usage() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '(--json --output-format)--json[Shorthand for --output-format json]' \
+    '(--json --output-format)--output-format=[Output format]:format:(text json stream-json)'
+}
+
+_agy() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '(1 *)*--add-dir=[Add a directory to the workspace]:directory:_files -/' \
+    '(1 *)--agent=[Agent for the current CLI session]:agent:_agy_agents' \
+    '(1 * -c --continue)'{-c,--continue}'[Continue the most recent conversation]' \
+    '(1 * -r --conversation --resume)'{-r+,--conversation=,--resume=}'[Resume a previous conversation by ID]:conversation id:_agy_conversations' \
+    '(1 *)--dangerously-skip-permissions[Auto-approve all tool permission requests without prompting]' \
+    '(1 *)--disable-slash-commands[Disable slash command and skill expansion in print mode]' \
+    '(1 *)--effort=[Reasoning effort for the current CLI session]:effort:(low medium high xhigh max)' \
+    '(1 * -i --prompt-interactive)'{-i+,--prompt-interactive=}'[Run an initial prompt interactively and continue the session]:prompt:' \
+    '(1 *)--input-format=[Input format for print mode]:format:(text stream-json)' \
+    '(1 *)--json-schema=[JSON schema string or path to a schema file]:schema file:_files' \
+    '(1 *)--log-file=[Override CLI log file path]:log file:_files' \
+    '(1 *)--mode=[Set the agent execution mode for this session]:mode:(accept-edits auto plan)' \
+    '(1 *)--model=[Model for the current CLI session]:model:_agy_models' \
+    '(1 *)--new-project[Create a new project for this session]' \
+    '(1 *)--output-format=[Output format for print mode]:format:(text json stream-json)' \
+    '(1 * -p --print --prompt)'{-p+,--print=,--prompt=}'[Run a single prompt non-interactively and print the response]:prompt:' \
+    '(1 *)--print-timeout=[Optional time limit for print mode]:duration:' \
+    '(1 *)--project=[Project ID or project name for the current CLI session]:project:' \
+    '(1 *)--remote-agent[Run conversations in this session using remote agents]' \
+    '(1 *)--remote-control[Create a remote connection for the CLI session on start up]' \
+    '(1 *)--sandbox[Run in a sandbox with terminal restrictions enabled]' \
+    '(1 *)--settings=[Settings JSON object or path for this session]:settings file:_files' \
+    '1: :_agy_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        acp) _agy_acp ;;
+        agent|agents) _agy_agent ;;
+        changelog) _agy_changelog ;;
+        conversations) _agy_conversations_cmd ;;
+        help) _agy_help ;;
+        install) _agy_install ;;
+        mcp) _agy_mcp ;;
+        mic-serve) _agy_mic_serve ;;
+        models) _agy_models_cmd ;;
+        plugin|plugins) _agy_plugin ;;
+        remote-control) _agy_remote_control ;;
+        update) _agy_update ;;
+        usage) _agy_usage ;;
       esac
       ;;
   esac
 }
 
 _agy "$@"
+
