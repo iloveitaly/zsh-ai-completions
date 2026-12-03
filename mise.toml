@@ -1,2 +1,6 @@
 [tools]
 just = "latest"
+
+[env]
+ZSH_AI_CLI = "agy"
+
