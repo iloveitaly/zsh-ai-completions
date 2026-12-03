@@ -1,63 +1,122 @@
 #compdef aiautocommit
 
-function _aiautocommit {
-  local context state state_descr line
+_aiautocommit_commands() {
+  local -a commands
+  commands=(
+    'commit:Generate commit message from git diff'
+    'debug-prompt:Generate a ChatGPT-ready block for iterating on the prompt'
+    'dump-prompts:Dump default prompts into .aiautocommit/ at the git worktree root'
+    'global-ignores:Ignore commands.md and instructions.md in home-level AI harness ignore files'
+    'install:Install pre-commit script into git hooks directory'
+    'output-exclusions:Dump file exclusions for debugging'
+    'output-prompt:Dump compiled prompt for debugging'
+    'uninstall:Remove pre-commit script from git hooks directory'
+  )
+  _describe -t commands 'aiautocommit command' commands
+}
+
+_aiautocommit_commits() {
+  local -a commits
+  local out
+  if out="$(git log --format='%h:%s' -n 50 2>/dev/null)" && [[ -n "$out" ]]; then
+    commits=("${(@f)out}")
+    _describe -t commits 'commit SHA' commits
+  else
+    _message 'commit SHA'
+  fi
+}
+
+_aiautocommit_commit() {
+  _arguments -S \
+    '(-p --print-message)'{-p,--print-message}'[Print commit message to stdout instead of performing commit]' \
+    '(-o --output-file)'{-o+,--output-file=}'[Write commit message to specified file]:path:_files' \
+    '--commit-source=[Git prepare-commit-msg source; exits 0 when set]:source:(message template merge squash commit)' \
+    '--config-dir=[Specify custom config directory]:directory:_files -/' \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_debug_prompt() {
+  _arguments -S \
+    '(- *)--help[Show help message and exit]' \
+    '1:commit SHA:_aiautocommit_commits' \
+    '2:message:'
+}
+
+_aiautocommit_dump_prompts() {
+  _arguments -S \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_global_ignores() {
+  _arguments -S \
+    '--dry-run[Print planned home-level ignore updates without writing files]' \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_install() {
+  _arguments -S \
+    '--overwrite[Overwrite existing pre-commit hook if it exists]' \
+    '(--no-skip-edit)--skip-edit[Set local core.editor to true so git commit does not open an editor after the hook]' \
+    '(--skip-edit)--no-skip-edit[Do not set local core.editor to true]' \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_output_exclusions() {
+  _arguments -S \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_output_prompt() {
+  _arguments -S \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit_uninstall() {
+  _arguments -S \
+    '(- *)--help[Show help message and exit]'
+}
+
+_aiautocommit() {
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '--help[Show this message and exit]' \
+    '(- *)--version[Show the version and configured model and exit]' \
+    '(- *)--help[Show help message and exit]' \
     '1: :_aiautocommit_commands' \
     '*:: :->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (commit)
-          _arguments -S \
-            '(-p --print-message)'{-p,--print-message}'[print commit msg to stdout instead of performing commit]' \
-            '(-o --output-file)'{-o,--output-file}'[write commit message to specified file]:file:_files' \
-            '--config-dir[specify custom config directory]:directory:_files -/' \
-            '--help[Show this message and exit]'
+  case "$state" in
+    args)
+      case "$line[1]" in
+        commit)
+          _aiautocommit_commit
           ;;
-        (debug-prompt)
-          _arguments -S \
-            '--help[Show this message and exit]' \
-            '1:SHA: ' \
-            '2:MESSAGE: '
+        debug-prompt)
+          _aiautocommit_debug_prompt
           ;;
-        (dump-prompts)
-          _arguments -S \
-            '--help[Show this message and exit]'
+        dump-prompts)
+          _aiautocommit_dump_prompts
           ;;
-        (install-pre-commit)
-          _arguments -S \
-            '--overwrite[Overwrite existing pre-commit hook if it exists]' \
-            '--help[Show this message and exit]'
+        global-ignores)
+          _aiautocommit_global_ignores
           ;;
-        (output-exclusions)
-          _arguments -S \
-            '--help[Show this message and exit]'
+        install)
+          _aiautocommit_install
           ;;
-        (output-prompt)
-          _arguments -S \
-            '--help[Show this message and exit]'
+        output-exclusions)
+          _aiautocommit_output_exclusions
+          ;;
+        output-prompt)
+          _aiautocommit_output_prompt
+          ;;
+        uninstall)
+          _aiautocommit_uninstall
           ;;
       esac
       ;;
   esac
 }
 
-function _aiautocommit_commands {
-  local -a commands
-  commands=(
-    'commit:Generate commit message from git diff'
-    'debug-prompt:Show debug info for a given commit SHA'
-    'dump-prompts:Dump default prompts by copying the contents of the prompt directory to PWD'
-    'install-pre-commit:Install pre-commit script into git hooks directory'
-    'output-exclusions:Dump file exclusions, helpful for debugging'
-    'output-prompt:Dump compiled prompt, helpful for debugging'
-  )
-  _describe -t commands 'command' commands
-}
-
 _aiautocommit "$@"
+

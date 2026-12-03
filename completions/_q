@@ -1,93 +1,201 @@
 #compdef q
 
-(( $+functions[_q_positional] )) ||
-_q_positional() {
-  local -a dns_types
-  dns_types=(A AAAA CAA CNAME DNSKEY DS MX NS PTR SOA SRV TXT ANY)
-  
-  if [[ "$words[CURRENT]" == @* ]]; then
-     _wanted servers expl 'DNS server' _hosts -P @
-  else
-     _alternative \
-       'types:RR type:compadd -a dns_types' \
-       'hosts:host:_hosts' \
-       'servers:server (start with @):_hosts -P @'
-  fi
+_q_rr_types() {
+  local -a types
+  types=(
+    'A:IPv4 address'
+    'AAAA:IPv6 address'
+    'ANY:All cached records'
+    'AXFR:Authoritative zone transfer'
+    'CAA:Certification authority authorization'
+    'CDNSKEY:Child DNSKEY'
+    'CDS:Child DS'
+    'CERT:Certificate record'
+    'CNAME:Canonical name'
+    'DNAME:Delegation name'
+    'DNSKEY:DNS public key'
+    'DS:Delegation signer'
+    'HINFO:Host information'
+    'HTTPS:HTTPS service binding'
+    'IXFR:Incremental zone transfer'
+    'LOC:Location information'
+    'MX:Mail exchange'
+    'NAPTR:Naming authority pointer'
+    'NS:Authoritative name server'
+    'NSEC:Next secure record'
+    'NSEC3:Next secure record v3'
+    'NSEC3PARAM:NSEC3 parameters'
+    'OPENPGPKEY:OpenPGP public key'
+    'PTR:Domain name pointer'
+    'RRSIG:DNSSEC signature'
+    'SMIMEA:S/MIME certificate association'
+    'SOA:Start of authority'
+    'SPF:Sender policy framework'
+    'SRV:Service locator'
+    'SSHFP:SSH public key fingerprint'
+    'SVCB:Service binding'
+    'TLSA:TLSA certificate association'
+    'TXT:Text strings'
+    'URI:Uniform resource identifier'
+    'ZONEMD:Message digest for DNS zone'
+  )
+  _describe -t rr-types 'RR type' types
 }
 
-_arguments -S \
-  '(-q --qname)'{-q,--qname=}'[Query name]:name' \
-  '(-s --server)'{-s,--server=}'[DNS server(s)]:server:_hosts' \
-  '(-t --type)'{-t,--type=}'[RR type (e.g. A, AAAA, MX)]:type' \
-  '(-x --reverse)'{-x,--reverse}'[Reverse lookup]' \
-  '(-d --dnssec)'{-d,--dnssec}'[Set the DO (DNSSEC OK) bit in the OPT record]' \
-  '(-n --nsid)'{-n,--nsid}'[Set EDNS0 NSID opt]' \
-  '(-N --nsid-only)'{-N,--nsid-only}'[Set EDNS0 NSID opt and query only for the NSID]' \
-  '--subnet=[Set EDNS0 client subnet]:subnet' \
-  '(-c --chaos)'{-c,--chaos}'[Use CHAOS query class]' \
-  '-C=[Set query class (default: IN 0x01)]:class' \
-  '(-p --odoh-proxy)'{-p,--odoh-proxy=}'[ODoH proxy]:proxy' \
-  '--timeout=[Query timeout (default: 10s)]:duration' \
-  '--pad[Set EDNS0 padding]' \
-  '--http2[Use HTTP/2 for DoH]' \
-  '--http3[Use HTTP/3 for DoH]' \
-  '--id-check[Check DNS response ID]' \
-  '--reuse-conn[Reuse connections across queries to the same server]' \
-  '--txtconcat[Concatenate TXT responses]' \
-  '--qid=[Set query ID (-1 for random)]:id' \
-  '(-b --bootstrap-server)'{-b,--bootstrap-server=}'[DNS server to use for bootstrapping]:server:_hosts' \
-  '--bootstrap-timeout=[Bootstrapping timeout (default: 5s)]:duration' \
-  '--cookie=[EDNS0 cookie]:cookie' \
-  '--recaxfr[Perform recursive AXFR]' \
-  '(-f --format)'{-f,--format=}'[Output format]:format:(pretty column json yaml raw)' \
-  '--pretty-ttls[Format TTLs in human readable format]' \
-  '--short-ttls[Remove zero components of pretty TTLs]' \
-  '--color[Enable color output]' \
-  '--question[Show question section]' \
-  '--opt[Show OPT records]' \
-  '--ede[Show Extended DNS Errors (RFC 8914)]' \
-  '--answer[Show answer section]' \
-  '--authority[Show authority section]' \
-  '--additional[Show additional section]' \
-  '(-S --stats)'{-S,--stats}'[Show time statistics]' \
-  '--all[Show all sections and statistics]' \
-  '-w[Resolve ASN/ASName for A and AAAA records]' \
-  '(-r --short)'{-r,--short}'[Show record values only]' \
-  '(-R --resolve-ips)'{-R,--resolve-ips}'[Resolve PTR records for IP addresses in A and AAAA records]' \
-  '--round-ttls[Round TTLs to the nearest minute]' \
-  '--aa[Set AA (Authoritative Answer) flag in query]' \
-  '--ad[Set AD (Authentic Data) flag in query]' \
-  '--cd[Set CD (Checking Disabled) flag in query]' \
-  '--rd[Set RD (Recursion Desired) flag in query]' \
-  '--ra[Set RA (Recursion Available) flag in query]' \
-  '--z[Set Z (Zero) flag in query]' \
-  '--t[Set TC (Truncated) flag in query]' \
-  '(-i --tls-insecure-skip-verify)'{-i,--tls-insecure-skip-verify}'[Disable TLS certificate verification]' \
-  '--tls-server-name=[TLS server name for host verification]:name' \
-  '--tls-min-version=[Minimum TLS version to use]:version' \
-  '--tls-max-version=[Maximum TLS version to use]:version' \
-  '--tls-next-protos=[TLS next protocols for ALPN]:protocols' \
-  '--tls-cipher-suites=[TLS cipher suites]:suites' \
-  '--tls-curve-preferences=[TLS curve preferences]:curves' \
-  '--tls-client-cert=[TLS client certificate file]:file:_files' \
-  '--tls-client-key=[TLS client key file]:file:_files' \
-  '--tls-key-log-file=[TLS key log file]:file:_files' \
-  '--http-user-agent=[HTTP user agent]:agent' \
-  '--http-method=[HTTP method]:method:(GET POST HEAD PUT DELETE)' \
-  '--http-header=[HTTP header]:header' \
-  '--pmtud[PMTU discovery]' \
-  '--edns[Enable EDNS0]' \
-  '--tcp[Use TCP for plain DNS (force TCP)]' \
-  '--quic-alpn-tokens=[QUIC ALPN tokens]:tokens' \
-  '--quic-length-prefix[Add RFC 9250 compliant length prefix]' \
-  '--dnscrypt-tcp[Use TCP for DNSCrypt]' \
-  '--dnscrypt-udp-size=[Maximum size of a DNS response]:size' \
-  '--dnscrypt-key=[DNSCrypt public key]:key' \
-  '--dnscrypt-provider=[DNSCrypt provider name]:name' \
-  '--default-rr-types=[Default record types]:types' \
-  '--udp-buffer=[Set EDNS0 UDP size in query]:size' \
-  '(-v --verbose)'{-v,--verbose}'[Show verbose log messages]' \
-  '--trace[Show trace log messages]' \
-  '(-V --version)'{-V,--version}'[Show version and exit]' \
-  '(-h --help)'{-h,--help}'[Show this help message]' \
-  "*:args:_q_positional"
+_q_classes() {
+  local -a classes
+  classes=(
+    '1:IN (Internet)'
+    '2:CS (CSNET)'
+    '3:CH (CHAOS)'
+    '4:HS (Hesiod)'
+    '254:NONE'
+    '255:ANY'
+  )
+  _describe -t classes 'query class' classes
+}
+
+_q_plus_flags() {
+  local -a flags
+  flags=(
+    'reverse:Reverse lookup'
+    'dnssec:Set the DO (DNSSEC OK) bit in the OPT record'
+    'nsid:Set EDNS0 NSID opt'
+    'nsid-only:Set EDNS0 NSID opt and query only for the NSID'
+    'chaos:Use CHAOS query class'
+    'pad:Set EDNS0 padding'
+    'http2:Use HTTP/2 for DoH'
+    'http3:Use HTTP/3 for DoH'
+    'id-check:Check DNS response ID'
+    'reuse-conn:Reuse connections across queries to the same server'
+    'txtconcat:Concatenate TXT responses'
+    'recaxfr:Perform recursive AXFR'
+    'pretty-ttls:Format TTLs in human readable format'
+    'short-ttls:Remove zero components of pretty TTLs'
+    'color:Enable color output'
+    'question:Show question section'
+    'opt:Show OPT records'
+    'ede:Show Extended DNS Errors (RFC 8914)'
+    'answer:Show answer section'
+    'authority:Show authority section'
+    'additional:Show additional section'
+    'stats:Show time statistics'
+    'all:Show all sections and statistics'
+    'short:Show record values only'
+    'resolve-ips:Resolve PTR records for IP addresses in A and AAAA records'
+    'round-ttls:Round TTLs to the nearest minute'
+    'aa:Set AA (Authoritative Answer) flag in query'
+    'ad:Set AD (Authentic Data) flag in query'
+    'cd:Set CD (Checking Disabled) flag in query'
+    'rd:Set RD (Recursion Desired) flag in query'
+    'ra:Set RA (Recursion Available) flag in query'
+    'z:Set Z (Zero) flag in query'
+    't:Set TC (Truncated) flag in query'
+    'tls-insecure-skip-verify:Disable TLS certificate verification'
+    'pmtud:PMTU discovery'
+    'edns:Enable EDNS0'
+    'tcp:Use TCP for plain DNS'
+    'quic-length-prefix:Add RFC 9250 compliant length prefix'
+    'dnscrypt-tcp:Use TCP for DNSCrypt'
+    'verbose:Show verbose log messages'
+    'trace:Show trace log messages'
+  )
+  _describe -t plus-flags 'dig-style flag' flags
+}
+
+_q_positional() {
+  if compset -P '@'; then
+    _hosts
+    return
+  fi
+  if compset -P '+'; then
+    compset -P 'no'
+    _q_plus_flags
+    return
+  fi
+  _alternative \
+    'rr-types:RR type:_q_rr_types' \
+    'hosts:query name:_hosts'
+}
+
+_q() {
+  _arguments -S \
+    '(-q --qname)'{-q+,--qname=}'[Query name]:query name:_hosts' \
+    '*'{-s+,--server=}'[DNS server(s)]:server:_hosts' \
+    '*'{-t+,--type=}'[RR type or type integer]:RR type:_q_rr_types' \
+    '(-x --reverse)'{-x,--reverse}'[Reverse lookup]' \
+    '(-d --dnssec)'{-d,--dnssec}'[Set the DO (DNSSEC OK) bit in the OPT record]' \
+    '(-n --nsid)'{-n,--nsid}'[Set EDNS0 NSID opt]' \
+    '(-N --nsid-only)'{-N,--nsid-only}'[Set EDNS0 NSID opt and query only for the NSID]' \
+    '--subnet=[Set EDNS0 client subnet]:subnet:' \
+    '(-c --chaos)'{-c,--chaos}'[Use CHAOS query class]' \
+    '-C+[Set query class (default: IN 0x01)]:class:_q_classes' \
+    '(-p --odoh-proxy)'{-p+,--odoh-proxy=}'[ODoH proxy]:proxy URL:' \
+    '--timeout=[Query timeout (default: 10s)]:duration:' \
+    '--pad[Set EDNS0 padding]' \
+    '--http2[Use HTTP/2 for DoH]' \
+    '--http3[Use HTTP/3 for DoH]' \
+    '--id-check[Check DNS response ID (default: true)]' \
+    '--reuse-conn[Reuse connections across queries to the same server (default: true)]' \
+    '--txtconcat[Concatenate TXT responses]' \
+    '--qid=[Set query ID (-1 for random) (default: -1)]:id:' \
+    '(-b --bootstrap-server)'{-b+,--bootstrap-server=}'[DNS server to use for bootstrapping]:server:_hosts' \
+    '--bootstrap-timeout=[Bootstrapping timeout (default: 5s)]:duration:' \
+    '--cookie=[EDNS0 cookie]:cookie:' \
+    '--recaxfr[Perform recursive AXFR]' \
+    '(-f --format)'{-f+,--format=}'[Output format (default: pretty)]:format:(pretty column json yaml raw)' \
+    '--pretty-ttls[Format TTLs in human readable format (default: true)]' \
+    '--short-ttls[Remove zero components of pretty TTLs (default: true)]' \
+    '--color[Enable color output]' \
+    '--question[Show question section]' \
+    '--opt[Show OPT records]' \
+    '--ede[Show Extended DNS Errors (RFC 8914)]' \
+    '--answer[Show answer section (default: true)]' \
+    '--authority[Show authority section]' \
+    '--additional[Show additional section]' \
+    '(-S --stats)'{-S,--stats}'[Show time statistics]' \
+    '--all[Show all sections and statistics]' \
+    '-w[Resolve ASN/ASName for A and AAAA records]' \
+    '(-r --short)'{-r,--short}'[Show record values only]' \
+    '(-R --resolve-ips)'{-R,--resolve-ips}'[Resolve PTR records for IP addresses in A and AAAA records]' \
+    '--round-ttls[Round TTLs to the nearest minute]' \
+    '--aa[Set AA (Authoritative Answer) flag in query]' \
+    '--ad[Set AD (Authentic Data) flag in query]' \
+    '--cd[Set CD (Checking Disabled) flag in query]' \
+    '--rd[Set RD (Recursion Desired) flag in query (default: true)]' \
+    '--ra[Set RA (Recursion Available) flag in query]' \
+    '--z[Set Z (Zero) flag in query]' \
+    '--t[Set TC (Truncated) flag in query]' \
+    '(-i --tls-insecure-skip-verify)'{-i,--tls-insecure-skip-verify}'[Disable TLS certificate verification]' \
+    '--tls-server-name=[TLS server name for host verification]:server name:_hosts' \
+    '--tls-min-version=[Minimum TLS version to use (default: 1.0)]:version:(1.0 1.1 1.2 1.3)' \
+    '--tls-max-version=[Maximum TLS version to use (default: 1.3)]:version:(1.0 1.1 1.2 1.3)' \
+    '*--tls-next-protos=[TLS next protocols for ALPN]:protocol:' \
+    '*--tls-cipher-suites=[TLS cipher suites]:cipher suite:' \
+    '*--tls-curve-preferences=[TLS curve preferences]:curve:(P256 P384 P521 X25519)' \
+    '--tls-client-cert=[TLS client certificate file]:certificate file:_files' \
+    '--tls-client-key=[TLS client key file]:key file:_files' \
+    '--tls-key-log-file=[TLS key log file (env: SSLKEYLOGFILE)]:key log file:_files' \
+    '--http-user-agent=[HTTP user agent]:user agent:' \
+    '--http-method=[HTTP method (default: GET)]:method:(GET POST)' \
+    '*--http-header=[HTTP header in format Name: Value]:header:' \
+    '--pmtud[PMTU discovery (default: true)]' \
+    '--edns[Enable EDNS0 (default: true)]' \
+    '--tcp[Use TCP for plain DNS (force TCP)]' \
+    '*--quic-alpn-tokens=[QUIC ALPN tokens (default: doq, doq-i11)]:token:(doq doq-i11)' \
+    '--quic-length-prefix[Add RFC 9250 compliant length prefix (default: true)]' \
+    '--dnscrypt-tcp[Use TCP for DNSCrypt (default UDP)]' \
+    '--dnscrypt-udp-size=[Maximum size of a DNS response this client can send or receive (default: 0)]:size:' \
+    '--dnscrypt-key=[DNSCrypt public key]:public key:' \
+    '--dnscrypt-provider=[DNSCrypt provider name]:provider:' \
+    '*--default-rr-types=[Default record types (default: A, AAAA, NS, MX, TXT, HTTPS, CNAME)]:RR type:_q_rr_types' \
+    '--udp-buffer=[Set EDNS0 UDP size in query (default: 1232)]:size:' \
+    '(-v --verbose)'{-v,--verbose}'[Show verbose log messages]' \
+    '--trace[Show trace log messages]' \
+    '(- *)'{-V,--version}'[Show version and exit]' \
+    '(- *)'{-h,--help}'[Show this help message]' \
+    '*:argument:_q_positional'
+}
+
+_q "$@"
+

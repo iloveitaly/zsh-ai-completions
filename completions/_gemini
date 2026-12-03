@@ -1,304 +1,377 @@
 #compdef gemini
 
-function _gemini {
-  local context state state_descr line
-  typeset -A opt_args
-
-  _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '(-m --model)'{-m,--model}'[Model]:model' \
-    '(-p --prompt)'{-p,--prompt}'[Prompt (deprecated)]:prompt' \
-    '(-i --prompt-interactive)'{-i,--prompt-interactive}'[Execute the provided prompt and continue in interactive mode]:prompt' \
-    '(-s --sandbox)'{-s,--sandbox}'[Run in sandbox]' \
-    '(-y --yolo)'{-y,--yolo}'[Automatically accept all actions]' \
-    '--approval-mode[Set the approval mode]:mode:(default auto_edit yolo)' \
-    '--experimental-acp[Starts the agent in ACP mode]' \
-    '*--allowed-mcp-server-names[Allowed MCP server names]:server_name' \
-    '*--allowed-tools[Tools that are allowed to run without confirmation]:tool' \
-    '*'{-e,--extensions}'[A list of extensions to use]:extension' \
-    '(-l --list-extensions)'{-l,--list-extensions}'[List all available extensions and exit]' \
-    '(-r --resume)'{-r,--resume}'[Resume a previous session]:session:(latest)' \
-    '--list-sessions[List available sessions for the current project and exit]' \
-    '--delete-session[Delete a session by index number]:session_index' \
-    '*--include-directories[Additional directories to include]:directory:_files -/' \
-    '--screen-reader[Enable screen reader mode for accessibility]' \
-    '(-o --output-format)'{-o,--output-format}'[The format of the CLI output]:format:(text json stream-json)' \
-    '(-v --version)'{-v,--version}'[Show version number]' \
-    '(-h --help)'{-h,--help}'[Show help]' \
-    '1: :_gemini_commands' \
-    '*:: :->args' && return 0
-
-  case $state in
-    args)
-      case $words[1] in
-        mcp)
-          _gemini_mcp
-          ;;
-        extensions|extension)
-          _gemini_extensions
-          ;;
-        hooks|hook)
-          _gemini_hooks
-          ;;
-        *)
-          _message "query"
-          ;;
-      esac
-      ;;
-  esac
+_gemini_approval_modes() {
+  local -a modes
+  modes=(
+    'default:Prompt for approval'
+    'auto_edit:Auto-approve edit tools'
+    'yolo:Auto-approve all tools'
+    'plan:Read-only mode'
+  )
+  _describe -t approval-modes 'approval mode' modes
 }
 
-function _gemini_commands {
+_gemini_commands() {
   local -a commands
   commands=(
     'mcp:Manage MCP servers'
     'extensions:Manage Gemini CLI extensions'
+    'skills:Manage agent skills'
     'hooks:Manage Gemini CLI hooks'
+    'gemma:Manage local Gemma model routing'
   )
-  _describe -t commands 'command' commands
+  _describe -t commands 'gemini command' commands
 }
 
-function _gemini_mcp {
-  local context state state_descr line
-  typeset -A opt_args
-
-  _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '(-h --help)'{-h,--help}'[Show help]' \
-    '1: :_gemini_mcp_commands' \
-    '*:: :->args' && return 0
-
-  case $state in
-    args)
-      case $words[1] in
-        add)
-          _gemini_mcp_add
-          ;;
-        remove)
-          _gemini_mcp_remove
-          ;;
-        list)
-          _gemini_mcp_list
-          ;;
-        *)
-          ;;
-      esac
-      ;;
-  esac
-}
-
-function _gemini_mcp_commands {
+_gemini_mcp_commands() {
   local -a commands
   commands=(
     'add:Add a server'
     'remove:Remove a server'
     'list:List all configured MCP servers'
+    'enable:Enable an MCP server'
+    'disable:Disable an MCP server'
   )
   _describe -t commands 'mcp command' commands
 }
 
-function _gemini_mcp_add {
+_gemini_mcp_add() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '(-s --scope)'{-s,--scope}'[Configuration scope]:scope:(user project)' \
-    '(-t --transport --type)'{-t,--transport,--type}'[Transport type]:transport:(stdio sse http)' \
-    '*'{-e,--env}'[Set environment variables]:env_var' \
-    '*'{-H,--header}'[Set HTTP headers for SSE and HTTP transports]:header' \
-    '--timeout[Set connection timeout in milliseconds]:ms' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-s --scope)'{-s+,--scope=}'[Configuration scope]:scope:(user project)' \
+    '(-t --transport --type)'{-t+,--transport=,--type=}'[Transport type]:transport:(stdio sse http)' \
+    '*'{-e+,--env=}'[Set environment variables (KEY=value)]:env var:' \
+    '*'{-H+,--header=}'[Set HTTP headers for SSE and HTTP transports]:header:' \
+    '--timeout=[Set connection timeout in milliseconds]:milliseconds:' \
     '--trust[Trust the server (bypass all tool call confirmation prompts)]' \
-    '--description[Set the description for the server]:description' \
-    '--include-tools[A comma-separated list of tools to include]:tools' \
-    '--exclude-tools[A comma-separated list of tools to exclude]:tools' \
+    '--description=[Set the description for the server]:description:' \
+    '*--include-tools=[Comma-separated list of tools to include]:tools:' \
+    '*--exclude-tools=[Comma-separated list of tools to exclude]:tools:' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:' \
-    '2:command_or_url:' \
-    '*:args:'
+    '1:server name:' \
+    '2:command or URL:' \
+    '*:argument:'
 }
 
-function _gemini_mcp_remove {
+_gemini_mcp_remove() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '(-s --scope)'{-s,--scope}'[Configuration scope]:scope:(user project)' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-s --scope)'{-s+,--scope=}'[Configuration scope]:scope:(user project)' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:'
+    '1:server name:'
 }
 
-function _gemini_mcp_list {
+_gemini_mcp_list() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
     '(-h --help)'{-h,--help}'[Show help]'
 }
 
-function _gemini_extensions {
-  local context state state_descr line
-  typeset -A opt_args
-
+_gemini_mcp_enable() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--session[Clear session-only disable]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1: :_gemini_extensions_commands' \
-    '*:: :->args' && return 0
+    '1:server name:'
+}
+
+_gemini_mcp_disable() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--session[Disable for current session only]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:server name:'
+}
+
+_gemini_mcp() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1: :_gemini_mcp_commands' \
+    '*:: :->args' && ret=0
 
   case $state in
     args)
-      case $words[1] in
-        install)
-          _gemini_extensions_install
+      case $line[1] in
+        add)
+          _gemini_mcp_add && ret=0
           ;;
-        uninstall)
-          _gemini_extensions_uninstall
+        remove)
+          _gemini_mcp_remove && ret=0
           ;;
         list)
-          _gemini_extensions_list
-          ;;
-        update)
-          _gemini_extensions_update
-          ;;
-        disable)
-          _gemini_extensions_disable
+          _gemini_mcp_list && ret=0
           ;;
         enable)
-          _gemini_extensions_enable
+          _gemini_mcp_enable && ret=0
           ;;
-        link)
-          _gemini_extensions_link
-          ;;
-        new)
-          _gemini_extensions_new
-          ;;
-        validate)
-          _gemini_extensions_validate
-          ;;
-        config)
-          _gemini_extensions_config
-          ;;
-        *)
+        disable)
+          _gemini_mcp_disable && ret=0
           ;;
       esac
       ;;
   esac
+
+  return ret
 }
 
-function _gemini_extensions_commands {
+_gemini_extensions_commands() {
   local -a commands
   commands=(
-    'install:Installs an extension from a git repository URL or a local path'
-    'uninstall:Uninstalls one or more extensions'
-    'list:Lists installed extensions'
-    'update:Updates all extensions or a named extension to the latest version'
-    'disable:Disables an extension'
-    'enable:Enables an extension'
-    'link:Links an extension from a local path'
+    'install:Install an extension from a git repository URL or local path'
+    'uninstall:Uninstall one or more extensions'
+    'list:List installed extensions'
+    'update:Update all extensions or a named extension'
+    'disable:Disable an extension'
+    'enable:Enable an extension'
+    'link:Link an extension from a local path'
     'new:Create a new extension from a boilerplate example'
-    'validate:Validates an extension from a local path'
+    'validate:Validate an extension from a local path'
     'config:Configure extension settings'
   )
-  _describe -t commands 'extension command' commands
+  _describe -t commands 'extensions command' commands
 }
 
-function _gemini_extensions_install {
+_gemini_extensions_install() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '--ref[The git ref to install from]:git_ref' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--ref=[Git ref to install from]:git ref:' \
     '--auto-update[Enable auto-update for this extension]' \
     '--pre-release[Enable pre-release versions for this extension]' \
-    '--consent[Acknowledge the security risks and skip confirmation]' \
+    '--consent[Acknowledge security risks and skip the confirmation prompt]' \
+    '--skip-settings[Skip the configuration on install process]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:source:_files'
+    '1:source URL or path:_files'
 }
 
-function _gemini_extensions_uninstall {
+_gemini_extensions_uninstall() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--all[Uninstall all installed extensions]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '*:name:'
+    '*:extension name or path:_files'
 }
 
-function _gemini_extensions_list {
+_gemini_extensions_list() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-o --output-format)'{-o+,--output-format=}'[Format of the CLI output]:format:(text json)' \
     '(-h --help)'{-h,--help}'[Show help]'
 }
 
-function _gemini_extensions_update {
+_gemini_extensions_update() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
     '--all[Update all extensions]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:'
+    '1:extension name:'
 }
 
-function _gemini_extensions_disable {
+_gemini_extensions_disable() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '--scope[The scope to disable the extension in]:scope:(User)' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to disable the extension in]:scope:' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:'
+    '1:extension name:'
 }
 
-function _gemini_extensions_enable {
+_gemini_extensions_enable() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '--scope[The scope to enable the extension in]:scope' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to enable the extension in]:scope:' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:'
+    '1:extension name:'
 }
 
-function _gemini_extensions_link {
+_gemini_extensions_link() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
-    '--consent[Acknowledge the security risks and skip confirmation]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--consent[Acknowledge security risks and skip the confirmation prompt]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:path:_files -/'
+    '1:extension path:_files -/'
 }
 
-function _gemini_extensions_new {
+_gemini_extensions_new() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
     '(-h --help)'{-h,--help}'[Show help]' \
     '1:path:_files -/' \
-    '2:template:(context custom-commands exclude-tools mcp-server)'
+    '2:template:(custom-commands exclude-tools hooks mcp-server policies skills themes-example)'
 }
 
-function _gemini_extensions_validate {
+_gemini_extensions_validate() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:path:_files -/'
+    '1:extension path:_files -/'
 }
 
-function _gemini_extensions_config {
+_gemini_extensions_config() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to set the setting in]:scope:(user workspace)' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1:name:' \
+    '1:extension name:' \
     '2:setting:'
 }
 
-function _gemini_hooks {
-  local context state state_descr line
+_gemini_extensions() {
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
+  local ret=1
 
-  _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
     '(-h --help)'{-h,--help}'[Show help]' \
-    '1: :_gemini_hooks_commands' \
-    '*:: :->args' && return 0
+    '1: :_gemini_extensions_commands' \
+    '*:: :->args' && ret=0
 
   case $state in
     args)
-      case $words[1] in
-        migrate)
-          _gemini_hooks_migrate
+      case $line[1] in
+        install)
+          _gemini_extensions_install && ret=0
           ;;
-        *)
+        uninstall)
+          _gemini_extensions_uninstall && ret=0
+          ;;
+        list)
+          _gemini_extensions_list && ret=0
+          ;;
+        update)
+          _gemini_extensions_update && ret=0
+          ;;
+        disable)
+          _gemini_extensions_disable && ret=0
+          ;;
+        enable)
+          _gemini_extensions_enable && ret=0
+          ;;
+        link)
+          _gemini_extensions_link && ret=0
+          ;;
+        new)
+          _gemini_extensions_new && ret=0
+          ;;
+        validate)
+          _gemini_extensions_validate && ret=0
+          ;;
+        config)
+          _gemini_extensions_config && ret=0
           ;;
       esac
       ;;
   esac
+
+  return ret
 }
 
-function _gemini_hooks_commands {
+_gemini_skills_commands() {
+  local -a commands
+  commands=(
+    'list:List discovered agent skills'
+    'enable:Enable an agent skill'
+    'disable:Disable an agent skill'
+    'install:Install an agent skill from a git repository URL or local path'
+    'link:Link an agent skill from a local path'
+    'uninstall:Uninstall an agent skill by name'
+  )
+  _describe -t commands 'skills command' commands
+}
+
+_gemini_skills_list() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--all[Show all skills, including built-in ones]' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_skills_enable() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:skill name:'
+}
+
+_gemini_skills_disable() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-s --scope)'{-s+,--scope=}'[Scope to disable the skill in]:scope:(user workspace)' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:skill name:'
+}
+
+_gemini_skills_install() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to install the skill into]:scope:(user workspace)' \
+    '--path=[Sub-path within the repository to install from]:sub-path:' \
+    '--consent[Acknowledge security risks and skip the confirmation prompt]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:source URL or path:_files'
+}
+
+_gemini_skills_link() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to link the skill into]:scope:(user workspace)' \
+    '--consent[Acknowledge security risks and skip the confirmation prompt]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:skill path:_files'
+}
+
+_gemini_skills_uninstall() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--scope=[Scope to uninstall the skill from]:scope:(user workspace)' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1:skill name:'
+}
+
+_gemini_skills() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1: :_gemini_skills_commands' \
+    '*:: :->args' && ret=0
+
+  case $state in
+    args)
+      case $line[1] in
+        list)
+          _gemini_skills_list && ret=0
+          ;;
+        enable)
+          _gemini_skills_enable && ret=0
+          ;;
+        disable)
+          _gemini_skills_disable && ret=0
+          ;;
+        install)
+          _gemini_skills_install && ret=0
+          ;;
+        link)
+          _gemini_skills_link && ret=0
+          ;;
+        uninstall)
+          _gemini_skills_uninstall && ret=0
+          ;;
+      esac
+      ;;
+  esac
+
+  return ret
+}
+
+_gemini_hooks_commands() {
   local -a commands
   commands=(
     'migrate:Migrate hooks from Claude Code to Gemini CLI'
@@ -306,10 +379,186 @@ function _gemini_hooks_commands {
   _describe -t commands 'hooks command' commands
 }
 
-function _gemini_hooks_migrate {
+_gemini_hooks_migrate() {
   _arguments -S \
-    '(-d --debug)'{-d,--debug}'[Run in debug mode]' \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--from-claude[Migrate from Claude Code hooks]' \
     '(-h --help)'{-h,--help}'[Show help]'
 }
 
+_gemini_hooks() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1: :_gemini_hooks_commands' \
+    '*:: :->args' && ret=0
+
+  case $state in
+    args)
+      case $line[1] in
+        migrate)
+          _gemini_hooks_migrate && ret=0
+          ;;
+      esac
+      ;;
+  esac
+
+  return ret
+}
+
+_gemini_gemma_commands() {
+  local -a commands
+  commands=(
+    'setup:Download and configure Gemma local model routing'
+    'start:Start the LiteRT-LM server'
+    'stop:Stop the LiteRT-LM server'
+    'status:Check Gemma local model routing status'
+    'logs:View LiteRT-LM server logs'
+  )
+  _describe -t commands 'gemma command' commands
+}
+
+_gemini_gemma_setup() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--port=[Port for the LiteRT server]:port:' \
+    '--skip-model[Skip model download (binary only)]' \
+    '--start[Start the server after setup]' \
+    '--force[Re-download binary and model even if already present]' \
+    '--consent[Skip interactive consent prompt (implies acceptance)]' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_gemma_start() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--port=[Port for the LiteRT server]:port:' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_gemma_stop() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--port=[Port where the LiteRT server is running]:port:' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_gemma_status() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '--port=[Port to check for the LiteRT server]:port:' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_gemma_logs() {
+  _arguments -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-n --lines)'{-n+,--lines=}'[Show the last N lines and exit]:lines:' \
+    '(-f --follow)'{-f,--follow}'[Follow log output]' \
+    '(-h --help)'{-h,--help}'[Show help]'
+}
+
+_gemini_gemma() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1: :_gemini_gemma_commands' \
+    '*:: :->args' && ret=0
+
+  case $state in
+    args)
+      case $line[1] in
+        setup)
+          _gemini_gemma_setup && ret=0
+          ;;
+        start)
+          _gemini_gemma_start && ret=0
+          ;;
+        stop)
+          _gemini_gemma_stop && ret=0
+          ;;
+        status)
+          _gemini_gemma_status && ret=0
+          ;;
+        logs)
+          _gemini_gemma_logs && ret=0
+          ;;
+      esac
+      ;;
+  esac
+
+  return ret
+}
+
+_gemini() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S \
+    '(-d --debug)'{-d,--debug}'[Run in debug mode (open debug console with F12)]' \
+    '(-m --model)'{-m+,--model=}'[Model]:model:' \
+    '(-p --prompt)'{-p+,--prompt=}'[Run in non-interactive (headless) mode with the given prompt]:prompt:' \
+    '(-i --prompt-interactive)'{-i+,--prompt-interactive=}'[Execute the provided prompt and continue in interactive mode]:prompt:' \
+    '--skip-trust[Trust the current workspace for this session]' \
+    '(-w --worktree)'{-w+,--worktree=}'[Start Gemini in a new git worktree]::name:' \
+    '(-s --sandbox)'{-s,--sandbox}'[Run in sandbox]' \
+    '(-y --yolo)'{-y,--yolo}'[Automatically accept all actions (YOLO mode)]' \
+    '--approval-mode=[Set the approval mode]:mode:_gemini_approval_modes' \
+    '*--policy=[Additional policy files or directories to load]:policy file or directory:_files' \
+    '*--admin-policy=[Additional admin policy files or directories to load]:policy file or directory:_files' \
+    '--acp[Starts the agent in ACP mode]' \
+    '--experimental-acp[Starts the agent in ACP mode (deprecated, use --acp instead)]' \
+    '*--allowed-mcp-server-names=[Allowed MCP server names]:server name:' \
+    '*--allowed-tools=[Tools allowed to run without confirmation (deprecated, use Policy Engine instead)]:tool:' \
+    '*'{-e+,--extensions=}'[Extension to use]:extension:' \
+    '(-l --list-extensions)'{-l,--list-extensions}'[List all available extensions and exit]' \
+    '(-r --resume)'{-r+,--resume=}'[Resume a previous session (latest or index number)]:session:(latest)' \
+    '--session-id=[Start a new session with a manually provided UUID]:uuid:' \
+    '--list-sessions[List available sessions for the current project and exit]' \
+    '--delete-session=[Delete a session by index number]:session index:' \
+    '*--include-directories=[Additional directories to include in the workspace]:directory:_files -/' \
+    '--screen-reader[Enable screen reader mode for accessibility]' \
+    '(-o --output-format)'{-o+,--output-format=}'[Format of the CLI output]:format:(text json stream-json)' \
+    '--raw-output[Disable sanitization of model output]' \
+    '--accept-raw-output-risk[Suppress the security warning when using --raw-output]' \
+    '(-v --version)'{-v,--version}'[Show version number]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '1: :_gemini_commands' \
+    '*:: :->args' && ret=0
+
+  case $state in
+    args)
+      case $line[1] in
+        mcp)
+          _gemini_mcp && ret=0
+          ;;
+        extensions|extension)
+          _gemini_extensions && ret=0
+          ;;
+        skills|skill)
+          _gemini_skills && ret=0
+          ;;
+        hooks|hook)
+          _gemini_hooks && ret=0
+          ;;
+        gemma)
+          _gemini_gemma && ret=0
+          ;;
+      esac
+      ;;
+  esac
+
+  return ret
+}
+
 _gemini "$@"
+

@@ -1,58 +1,261 @@
 #compdef ipython
 
-local context state state_descr line
-typeset -A opt_args
+_ipython_profiles() {
+  local ipython_dir="${IPYTHONDIR:-$HOME/.ipython}"
+  local -a profiles
+  if [[ -d "$ipython_dir" ]]; then
+    profiles=( "$ipython_dir"/profile_*(N/:t) )
+    profiles=( ${profiles#profile_} )
+  fi
+  (( ${#profiles} )) || profiles=(default)
+  _describe -t profiles 'IPython profile' profiles
+}
 
-_arguments -S \
-  '(--debug)--debug[Set log level to logging.DEBUG (maximize logging output)]' \
-  '(--show-config)--show-config[Show the application configuration (human-readable format)]' \
-  '(--show-config-json)--show-config-json[Show the application configuration (json format)]' \
-  '(--quiet)--quiet[Set log level to logging.CRITICAL (minimize logging output)]' \
-  '(--init)--init[Initialize profile with default config files]' \
-  '(--autoindent --no-autoindent)--autoindent[Turn on autoindenting]' \
-  '(--autoindent --no-autoindent)--no-autoindent[Turn off autoindenting]' \
-  '(--automagic --no-automagic)--automagic[Turn on the auto calling of magic commands]' \
-  '(--automagic --no-automagic)--no-automagic[Turn off the auto calling of magic commands]' \
-  '(--pdb --no-pdb)--pdb[Enable auto calling the pdb debugger after every exception]' \
-  '(--pdb --no-pdb)--no-pdb[Disable auto calling the pdb debugger after every exception]' \
-  '(--pprint --no-pprint)--pprint[Enable auto pretty printing of results]' \
-  '(--pprint --no-pprint)--no-pprint[Disable auto pretty printing of results]' \
-  '(--color-info --no-color-info)--color-info[Display information about objects using colors]' \
-  '(--color-info --no-color-info)--no-color-info[Disable using colors for info related things]' \
-  '(--ignore-cwd --no-ignore-cwd)--ignore-cwd[Exclude the current working directory from sys.path]' \
-  '(--ignore-cwd --no-ignore-cwd)--no-ignore-cwd[Include the current working directory in sys.path]' \
-  '(--nosep)--nosep[Eliminate all spacing between prompts]' \
-  '(--pylab)--pylab=[Pre-load matplotlib and numpy]::backend:(agg auto gtk gtk3 gtk4 inline ipympl nbagg notebook osx pdf ps qt qt4 qt5 qt6 svg tk webagg widget wx)' \
-  '(--matplotlib)--matplotlib=[Configure matplotlib for interactive use]::backend:(agg auto gtk gtk3 gtk4 inline ipympl nbagg notebook osx pdf ps qt qt4 qt5 qt6 svg tk webagg widget wx)' \
-  '(--autoedit-syntax --no-autoedit-syntax)--autoedit-syntax[Turn on auto editing of files with syntax errors]' \
-  '(--autoedit-syntax --no-autoedit-syntax)--no-autoedit-syntax[Turn off auto editing of files with syntax errors]' \
-  '(--simple-prompt --no-simple-prompt)--simple-prompt[Force simple minimal prompt using raw_input]' \
-  '(--simple-prompt --no-simple-prompt)--no-simple-prompt[Use a rich interactive prompt with prompt_toolkit]' \
-  '(--banner --no-banner)--banner[Display a banner upon starting IPython]' \
-  '(--banner --no-banner)--no-banner[Don'\''t display a banner upon starting IPython]' \
-  '(--confirm-exit --no-confirm-exit)--confirm-exit[Confirm when you try to exit IPython]' \
-  '(--confirm-exit --no-confirm-exit)--no-confirm-exit[Don'\''t prompt the user when exiting]' \
-  '(--tip --no-tip)--tip[Shows a tip when IPython starts]' \
-  '(--tip --no-tip)--no-tip[Don'\''t show tip when IPython starts]' \
-  '(--term-title --no-term-title)--term-title[Enable auto setting the terminal title]' \
-  '(--term-title --no-term-title)--no-term-title[Disable auto setting the terminal title]' \
-  '(--classic)--classic[Gives IPython a similar feel to the classic Python prompt]' \
-  '(--quick)--quick[Enable quick startup with no config files]' \
-  '(-i)-i[Become interactive afterwards]' \
-  '(--log-level)--log-level=[Set the log level]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
-  '(--profile-dir)--profile-dir=[Set the profile location directly]:profile directory:_files -/' \
-  '(--profile)--profile=[The IPython profile to use]:profile' \
-  '(--ipython-dir)--ipython-dir=[The name of the IPython directory]:ipython directory:_files -/' \
-  '(--config)--config=[Path to an extra config file to load]:config file:_files' \
-  '(--autocall)--autocall=[Make IPython automatically call any callable object]:autocall:(0 1 2)' \
-  '(--colors)--colors=[Set the color scheme]:color scheme:(nocolor neutral linux lightbg)' \
-  '(--theme)--theme=[Set the color scheme]:theme:(nocolor neutral linux lightbg)' \
-  '(--logfile)--logfile=[The name of the logfile to use]:logfile:_files' \
-  '(--logappend)--logappend=[Start logging to the given file in append mode]:logfile:_files' \
-  '(-c)-c+[Execute the given command string]:command string' \
-  '(-m)-m+[Run the module as a script]:module' \
-  '*--ext=[Dotted module name(s) of one or more IPython extensions to load]:extension' \
-  '(--gui)--gui=[Enable GUI event loop integration]:gui:(asyncio glut gtk gtk2 gtk3 gtk4 osx pyglet qt qt5 qt6 tk wx gtk2 qt4)' \
-  '(--cache-size)--cache-size=[Set the size of the output cache]:int' \
-  '1: : _alternative "subcommands:subcommand:((profile\:Create\ and\ manage\ IPython\ profiles kernel\:Start\ a\ kernel\ without\ an\ attached\ frontend locate\:Print\ the\ path\ to\ the\ IPython\ dir history\:Manage\ the\ IPython\ history\ database))" "files:file:_files"' \
-  '*::args:_files'
+_ipython_subcommand_names() {
+  local -a subcommands
+  subcommands=(
+    'profile:Create and manage IPython profiles'
+    'kernel:Start a kernel without an attached frontend'
+    'locate:Print the path to the IPython directory'
+    'history:Manage the IPython history database'
+    'help:Show help for an IPython subcommand'
+  )
+  _describe -t subcommands 'ipython subcommand' subcommands
+}
+
+_ipython_subcommands() {
+  _alternative \
+    'subcommands:ipython subcommand:_ipython_subcommand_names' \
+    'files:script file:_files'
+}
+
+_ipython_profile_subcommands() {
+  local -a subcommands
+  subcommands=(
+    'create:Create a new IPython profile with default config files'
+    'list:List available IPython profiles'
+    'locate:Print the path to an IPython profile directory'
+  )
+  _describe -t subcommands 'profile subcommand' subcommands
+}
+
+_ipython_profile() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '--help-all[Show all configurable options]' \
+    '(--quiet)--debug[Set log level to DEBUG]' \
+    '(--debug)--quiet[Set log level to CRITICAL]' \
+    '--log-level=[Set log level by value or name]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
+    '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+    '1: :_ipython_profile_subcommands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        create|locate)
+          _arguments -S \
+            '(-h --help)'{-h,--help}'[Show help message]' \
+            '--help-all[Show all configurable options]' \
+            '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+            '1:profile:_ipython_profiles'
+          ;;
+        list)
+          _arguments -S \
+            '(-h --help)'{-h,--help}'[Show help message]' \
+            '--help-all[Show all configurable options]' \
+            '--ipython-dir=[Name of the IPython directory]:directory:_files -/'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_ipython_kernel() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '--help-all[Show all configurable options]' \
+    '(--quiet)--debug[Set log level to DEBUG]' \
+    '(--debug)--quiet[Set log level to CRITICAL]' \
+    '--log-level=[Set log level by value or name]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
+    '--profile-dir=[Set the profile location directly]:profile directory:_files -/' \
+    '--profile=[IPython profile to use]:profile:_ipython_profiles' \
+    '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+    '--config=[Path to an extra config file to load]:config file:_files'
+}
+
+_ipython_locate_subcommands() {
+  local -a subcommands
+  subcommands=(
+    'profile:Print the path to an IPython profile directory'
+  )
+  _describe -t subcommands 'locate subcommand' subcommands
+}
+
+_ipython_locate() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '--help-all[Show all configurable options]' \
+    '(--quiet)--debug[Set log level to DEBUG]' \
+    '(--debug)--quiet[Set log level to CRITICAL]' \
+    '--log-level=[Set log level by value or name]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
+    '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+    '1: :_ipython_locate_subcommands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        profile)
+          _arguments -S \
+            '(-h --help)'{-h,--help}'[Show help message]' \
+            '--help-all[Show all configurable options]' \
+            '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+            '1:profile:_ipython_profiles'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_ipython_history_subcommands() {
+  local -a subcommands
+  subcommands=(
+    'trim:Trim the IPython history database'
+    'clear:Clear the IPython history database'
+  )
+  _describe -t subcommands 'history subcommand' subcommands
+}
+
+_ipython_history() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '--help-all[Show all configurable options]' \
+    '(--quiet)--debug[Set log level to DEBUG]' \
+    '(--debug)--quiet[Set log level to CRITICAL]' \
+    '--log-level=[Set log level by value or name]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
+    '--profile-dir=[Set the profile location directly]:profile directory:_files -/' \
+    '--profile=[IPython profile to use]:profile:_ipython_profiles' \
+    '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+    '1: :_ipython_history_subcommands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      _arguments -S \
+        '(-h --help)'{-h,--help}'[Show help message]' \
+        '--help-all[Show all configurable options]' \
+        '--profile-dir=[Set the profile location directly]:profile directory:_files -/' \
+        '--profile=[IPython profile to use]:profile:_ipython_profiles' \
+        '--ipython-dir=[Name of the IPython directory]:directory:_files -/'
+      ;;
+  esac
+}
+
+_ipython_help() {
+  local -a subcommands
+  subcommands=(
+    'profile:Create and manage IPython profiles'
+    'kernel:Start a kernel without an attached frontend'
+    'locate:Print the path to the IPython directory'
+    'history:Manage the IPython history database'
+  )
+  _describe -t subcommands 'ipython subcommand' subcommands
+}
+
+_ipython() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '--help-all[Show all configurable options]' \
+    '(--quiet)--debug[Set log level to DEBUG]' \
+    '--show-config[Show application configuration in human-readable format]' \
+    '--show-config-json[Show application configuration in JSON format]' \
+    '(--debug)--quiet[Set log level to CRITICAL]' \
+    '--init[Initialize profile with default config files]' \
+    '(--no-autoindent)--autoindent[Turn on autoindenting]' \
+    '(--autoindent)--no-autoindent[Turn off autoindenting]' \
+    '(--no-automagic)--automagic[Turn on auto calling of magic commands]' \
+    '(--automagic)--no-automagic[Turn off auto calling of magic commands]' \
+    '(--no-pdb)--pdb[Enable auto calling the pdb debugger after every exception]' \
+    '(--pdb)--no-pdb[Disable auto calling the pdb debugger after every exception]' \
+    '(--no-pprint)--pprint[Enable auto pretty printing of results]' \
+    '(--pprint)--no-pprint[Disable auto pretty printing of results]' \
+    '(--no-color-info)--color-info[Use colors when displaying object information]' \
+    '(--color-info)--no-color-info[Disable using colors for object information]' \
+    '(--no-ignore-cwd)--ignore-cwd[Exclude the current working directory from sys.path]' \
+    '(--ignore-cwd)--no-ignore-cwd[Include the current working directory in sys.path]' \
+    '--nosep[Eliminate all spacing between prompts]' \
+    '--pylab=[Pre-load matplotlib and numpy for interactive use]::backend:(agg auto gtk gtk3 gtk4 inline ipympl nbagg notebook osx pdf ps qt qt4 qt5 qt6 svg tk webagg widget wx)' \
+    '--matplotlib=[Configure matplotlib for interactive use]::backend:(agg auto gtk gtk3 gtk4 inline ipympl nbagg notebook osx pdf ps qt qt4 qt5 qt6 svg tk webagg widget wx)' \
+    '(--no-autoedit-syntax)--autoedit-syntax[Turn on auto editing of files with syntax errors]' \
+    '(--autoedit-syntax)--no-autoedit-syntax[Turn off auto editing of files with syntax errors]' \
+    '(--no-simple-prompt)--simple-prompt[Force simple minimal prompt using raw_input]' \
+    '(--simple-prompt)--no-simple-prompt[Use a rich interactive prompt with prompt_toolkit]' \
+    '(--no-banner)--banner[Display a banner upon starting IPython]' \
+    '(--banner)--no-banner[Do not display a banner upon starting IPython]' \
+    '(--no-confirm-exit)--confirm-exit[Confirm when exiting IPython with EOF]' \
+    '(--confirm-exit)--no-confirm-exit[Do not prompt when exiting IPython]' \
+    '(--no-tip)--tip[Show a tip when IPython starts]' \
+    '(--tip)--no-tip[Do not show a tip when IPython starts]' \
+    '(--no-term-title)--term-title[Enable auto setting the terminal title]' \
+    '(--term-title)--no-term-title[Disable auto setting the terminal title]' \
+    '--classic[Give IPython a similar feel to the classic Python prompt]' \
+    '--quick[Enable quick startup with no config files]' \
+    '-i[Become interactive after running code from the command line]' \
+    '--log-level=[Set log level by value or name]:log level:(0 10 20 30 40 50 DEBUG INFO WARN ERROR CRITICAL)' \
+    '--profile-dir=[Set the profile location directly]:profile directory:_files -/' \
+    '--profile=[IPython profile to use]:profile:_ipython_profiles' \
+    '--ipython-dir=[Name of the IPython directory]:directory:_files -/' \
+    '--config=[Path to an extra config file to load]:config file:_files' \
+    '--autocall=[Automatically call callable objects]:mode:((0\:disable 1\:smart 2\:full))' \
+    '(--colors --theme)'{--colors=,--theme=}'[Set the color scheme]:color scheme:(nocolor neutral linux lightbg)' \
+    '--logfile=[Name of the logfile to use]:log file:_files' \
+    '--logappend=[Start logging to the given file in append mode]:log file:_files' \
+    '(-m)-c+[Execute the given command string]:command:' \
+    '(-c)-m+[Run the module as a script]:module:' \
+    '*--ext=[Dotted module name of an IPython extension to load]:extension:' \
+    '--gui=[Enable GUI event loop integration]:gui:(asyncio glut gtk gtk2 gtk3 gtk4 osx pyglet qt qt4 qt5 qt6 tk wx)' \
+    '--cache-size=[Set the size of the output cache]:size:' \
+    '1: :_ipython_subcommands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        profile)
+          _ipython_profile
+          ;;
+        kernel)
+          _ipython_kernel
+          ;;
+        locate)
+          _ipython_locate
+          ;;
+        history)
+          _ipython_history
+          ;;
+        help)
+          _ipython_help
+          ;;
+        *)
+          _files
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_ipython "$@"
+

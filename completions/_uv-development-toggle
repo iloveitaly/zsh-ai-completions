@@ -1,22 +1,49 @@
 #compdef uv-development-toggle
 
-_uv-development-toggle_packages() {
-  if [[ -f uv.lock ]] && (( $+commands[uv] )); then
-    local -a packages
-    packages=(${(f)"$(uv tree --all-groups --depth 1 2>/dev/null | sed -n 's/^[├└]── \([^ ]*\).*/\1/p')"})
-    _describe 'package' packages
-  fi
+_uv_development_toggle_modules() {
+  [[ -f uv.lock ]] || return 1
+  (( $+commands[uv] || $+functions[uv] )) || return 1
+
+  local output line pkg expl
+  local -aU modules
+
+  output="$(NO_COLOR=1 uv tree --all-groups --depth 1 2>/dev/null)" || return 1
+  [[ -n "$output" ]] || return 1
+
+  for line in "${(@f)output}"; do
+    case "$line" in
+      '├── '*)
+        pkg="${line#├── }"
+        ;;
+      '└── '*)
+        pkg="${line#└── }"
+        ;;
+      *)
+        continue
+        ;;
+    esac
+    while [[ "$pkg" == [[:space:]]* ]]; do
+      pkg="${pkg#?}"
+    done
+    pkg="${pkg%%[[:space:]]*}"
+    [[ -n "$pkg" ]] && modules+=("$pkg")
+  done
+
+  (( ${#modules} )) || return 1
+
+  _wanted modules expl 'module' compadd -a modules
 }
 
 _uv-development-toggle() {
   _arguments -S \
-    '(-git -pypi)--local[Use local editable path, and clone repo if necessary]' \
-    '(-local -pypi)--git[Use github source]' \
-    '(-local -git)--pypi[Use PyPI published version]' \
-    '--remove-editable[Find all editable packages and switch them to git sources]' \
-    '--version[Show version and exit]' \
-    '--help[Show this message and exit]' \
-    '1:MODULE:_uv-development-toggle_packages'
+    '(--git --pypi --remove-editable)--local[Use local editable path, and clone repo if necessary]' \
+    '(--local --pypi --remove-editable)--git[Use github source]' \
+    '(--local --git --remove-editable)--pypi[Use PyPI published version]' \
+    '(--local --git --pypi 1)--remove-editable[Find all editable packages and switch them to git sources]' \
+    '(- *)--version[Show version and exit]' \
+    '(- *)--help[Show this message and exit]' \
+    '1: :_uv_development_toggle_modules'
 }
 
 _uv-development-toggle "$@"
+

@@ -25,6 +25,9 @@ You emit a single Zsh completion script file for the command `<command>`.
   - **Never** place `{...}` inside quotes (e.g. `'{-c,--config}[...]'` or `'(-c --continue){-c,--continue}[...]'`) — Zsh does not expand braces inside quotes, causing `_arguments:comparguments: invalid argument` at runtime.
 - **Exclusion list + repeatability ordering:**
   - When a repeatable flag also has an exclusion list (such as excluding positional arguments `(1 *)`), the exclusion list MUST come **before** `*`: `'(1 *)*--add-dir=[Add directory]:directory:_files -/'` (never `'*(1 *)--add-dir=[...]'`, which raises an invalid rest argument definition error).
+- **Mutual exclusion:**
+  - Mark opposing boolean toggles as mutually exclusive in both directions: `'(--no-foo)--foo[Enable foo]'` and `'(--foo)--no-foo[Disable foo]'` (or `'(--disable-bar)--enable-bar[...]'` and `'(--enable-bar)--disable-bar[...]'`).
+  - Use `'(- *)'` on standalone early-exit flags such as `-h`/`--help` and `-V`/`--version` when appropriate.
 - **Special flag handling:**
   - If a flag starts with `+` (e.g. `+LINE`, `+/REGEX`), do NOT define it as a standard option (like `'+[...]'`) in `_arguments`. Treat as `*:...` or ignore.
   - **Repeatable flags:** If described as "repeatable" or "multiple", prepend `*` (e.g. `'*--verbose'`, `'*--add-dir=[...]:dir:_files -/'`). Do **not** put the flag in its own exclusion list (use `'*-v'`, not `'*(-v)-v'`).
@@ -32,11 +35,14 @@ You emit a single Zsh completion script file for the command `<command>`.
 - **Structure:**
   - Define a main function `_<command>` (e.g. `_git` for `git`) with top-level completion logic.
   - Define helpers separately, outside the main function.
+  - When multiple subcommands share common or global option groups, avoid duplicating long option lists across subcommand functions: define a helper that populates `reply=( ... )` (with `local -a reply` declared in callers) and pass `"${reply[@]}"` to `_arguments`.
   - Any function that uses `->args` (or any `->state` action) with `_arguments` MUST declare `local context state state_descr line` and `typeset -A opt_args` so `_arguments` does not leak or collide with shell globals.
+  - If you pass `-C` to `_arguments` (`_arguments -C -S ...`), also declare `local curcontext="$curcontext"` alongside `local context state state_descr line` so `curcontext` is not mutated globally.
   - End by calling `_<command> "$@"`.
 - **Subcommands** (when help defines them): use `_arguments` with `1: :_subcommands` and `*:: :->args`, plus helpers per subcommand.
 - **Syntax / quoting (critical):**
   - Use `_files` for file arguments.
+  - `_describe` splits `'value:description'` items on unescaped colons. Whenever constructing `_describe` entries dynamically from command output or files, escape colons in **both** the value and the description (`${val//:/\\:}` and `${desc//:/\\:}`).
   - `_arguments` / `_describe` strings are almost always **single-quoted**. A raw `'` must never appear inside those quotes.
   - **Never** put apostrophes in option or command descriptions. Do **not** write possessives (`file's`) and do **not** invent escapes like `file'''s` (that is a syntax error).
   - Rephrase instead: `file comments`, `does not`, `cannot`, `user notes`, etc.

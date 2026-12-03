@@ -1,85 +1,153 @@
 #compdef localias
 
-function _localias {
-  local context state state_descr line
+_localias_common_opts() {
+  reply=(
+    '(-c --configfile)'{-c+,--configfile=}'[Path to the configuration file to edit]:config file:_files'
+    '(- *)'{-h,--help}'[Show help information]'
+  )
+}
+
+_localias_commands() {
+  local -a subcommands
+  subcommands=(
+    'clear:Clear all aliases'
+    'help:Help about any command'
+    'import:Import all aliases from one or more other config files'
+    'list:List all aliases'
+    'reload:Apply the latest configuration and relaunch the daemon process'
+    'rm:Remove an alias'
+    'run:Run the proxy server in the foreground'
+    'set:Add or edit an alias'
+    'start:Start the proxy server as a daemon process'
+    'status:Show the status of the daemon process'
+    'stop:Stop the daemon process'
+    'version:Show the version of this binary'
+  )
+  _describe -t commands 'localias command' subcommands
+}
+
+_localias_aliases() {
+  local -a cmd items
+  local line name target configfile
+
+  configfile="${opt_args[-c]:-${opt_args[--configfile]:-$_localias_configfile}}"
+  cmd=(localias)
+  if [[ -n "$configfile" ]]; then
+    configfile="${(Q)configfile}"
+    [[ "$configfile" == '~/'* ]] && configfile="${HOME}/${configfile#\~/}"
+    cmd+=(-c "$configfile")
+  fi
+  cmd+=(list)
+
+  for line in "${(@f)$("${cmd[@]}" 2>/dev/null)}"; do
+    [[ "$line" == *' -> '* ]] || continue
+    name="${line%% -> *}"
+    target="${line#* -> }"
+    [[ -n "$name" ]] || continue
+    items+=("${name//:/\\:}:${target//:/\\:}")
+  done
+
+  _describe 'alias' items
+}
+
+_localias_common_only() {
+  local -a reply
+
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_localias_help() {
+  local -a reply
+
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}" \
+    '1: :_localias_commands'
+}
+
+_localias_import() {
+  local -a reply
+
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}" \
+    '*:config file:_files'
+}
+
+_localias_list() {
+  local -a reply
+
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_localias_rm() {
+  local -a reply
   typeset -A opt_args
 
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}" \
+    '*:alias:_localias_aliases'
+}
+
+_localias_set() {
+  local -a reply
+  typeset -A opt_args
+
+  _localias_common_opts
+  _arguments -S \
+    "${reply[@]}" \
+    '(-a --alias)'{-a+,--alias=}'[Alias name to add or edit]:alias:_localias_aliases' \
+    '(-p --port)'{-p+,--port=}'[Port number to forward to]:port:' \
+    '1:alias:_localias_aliases' \
+    '2:port:'
+}
+
+_localias() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  local _localias_configfile=''
+
+  _localias_common_opts
+
   _arguments -C -S \
-    '(-c --configfile)'{-c,--configfile}'[path to the configuration file to edit]:config file:_files' \
-    '(-h --help)'{-h,--help}'[help for localias]' \
-    '(-v --version)'{-v,--version}'[version for localias]' \
+    "${reply[@]}" \
+    '(- *)'{-v,--version}'[Show version information]' \
     '1: :_localias_commands' \
     '*:: :->args'
 
-  case $state in
+  case "$state" in
     (args)
-      case $words[1] in
-        (clear)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for clear]'
+      _localias_configfile="${opt_args[-c]:-${opt_args[--configfile]}}"
+      curcontext="${curcontext%:*:*}:localias-${line[1]}:"
+      case "${line[1]}" in
+        (clear|reload|run|start|status|stop|version)
+          _localias_common_only
           ;;
-        (help)
-          _arguments -S : \
-            '(-h --help)'{-h,--help}'[help for help]' \
-            '1:command:_localias_commands'
+        (help|h)
+          _localias_help
           ;;
         (import)
-          _arguments -S : \
-            '(-h --help)'{-h,--help}'[help for import]' \
-            '*:config file:_files'
+          _localias_import
           ;;
-        (list)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for list]'
+        (list|l|ls|show)
+          _localias_list
           ;;
-        (rm)
-          _arguments -S : \
-            '(-h --help)'{-h,--help}'[help for rm]' \
-            '1:alias name:'
+        (rm|remove|delete)
+          _localias_rm
           ;;
-        (run)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for run]'
-          ;;
-        (set)
-          _arguments -S : \
-            '(-h --help)'{-h,--help}'[help for set]' \
-            '1:domain:' \
-            '2:port:'
-          ;;
-        (start)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for start]'
-          ;;
-        (status)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for status]'
-          ;;
-        (stop)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for stop]'
-          ;;
-        (version)
-          _arguments -S : '(-h --help)'{-h,--help}'[help for version]'
-          ;;
-        (*)
-          _default
+        (set|add|upsert|update|edit)
+          _localias_set
           ;;
       esac
       ;;
   esac
 }
 
-function _localias_commands {
-  local -a commands
-  commands=(
-    'clear:clear all aliases'
-    'help:Help about any command'
-    'import:import all aliases from one or more other config files'
-    'list:list all aliases'
-    'rm:remove an alias'
-    'run:run the proxy server in the foreground'
-    'set:add or edit an alias'
-    'start:start the proxy server as a daemon process'
-    'status:show the status of the daemon process'
-    'stop:stop the daemon process'
-    'version:show the version of this binary'
-  )
-  _describe -t commands 'command' commands
-}
-
 _localias "$@"
+

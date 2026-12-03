@@ -1,102 +1,250 @@
 #compdef pytest
 
-_arguments -S \
-  '-k+[Only run tests which match the given substring expression]:expression' \
-  '-m+[Only run tests matching given mark expression]:mark expression' \
-  '--markers[Show markers (builtin, plugin and per-project ones)]' \
-  '(-x --exitfirst)'{-x,--exitfirst}'[Exit instantly on first error or failed test]' \
-  '--maxfail=[Exit after first num failures or errors]:number' \
-  '--strict-config[Any warnings encountered while parsing the pytest section of the configuration file raise errors]' \
-  '--strict-markers[Markers not registered in the markers section of the configuration file raise errors]' \
-  '--strict[(Deprecated) alias to --strict-markers]' \
-  '(--fixtures --funcargs)'{--fixtures,--funcargs}'[Show available fixtures, sorted by plugin appearance]' \
-  '--fixtures-per-test[Show fixtures per test]' \
-  '--pdb[Start the interactive Python debugger on errors or KeyboardInterrupt]' \
-  '--pdbcls=[Specify a custom interactive Python debugger for use with --pdb]:module\:class' \
-  '--trace[Immediately break when running each test]' \
-  '--capture=[Per-test capturing method]:method:(fd sys no tee-sys)' \
-  '-s[Shortcut for --capture=no]' \
-  '--runxfail[Report the results of xfail tests as if they were not marked]' \
-  '(--lf --last-failed)'{--lf,--last-failed}'[Rerun only the tests that failed at the last run (or all if none failed)]' \
-  '(--ff --failed-first)'{--ff,--failed-first}'[Run all tests, but run the last failures first]' \
-  '(--nf --new-first)'{--nf,--new-first}'[Run tests from new files first, then the rest of the tests sorted by file mtime]' \
-  '--cache-show=[Show cache contents, do not perform collection or tests]::glob pattern' \
-  '--cache-clear[Remove all cache contents at start of test run]' \
-  '(--lfnf --last-failed-no-failures)'{--lfnf,--last-failed-no-failures}'=[With --lf, determines whether to execute tests when there are no previously (known) failures]:strategy:(all none)' \
-  '(--sw --stepwise)'{--sw,--stepwise}'[Exit on test failure and continue from last failing test next time]' \
-  '(--sw-skip --stepwise-skip)'{--sw-skip,--stepwise-skip}'[Ignore the first failing test but stop on the next failing test]' \
-  '(--sw-reset --stepwise-reset)'{--sw-reset,--stepwise-reset}'[Resets stepwise state, restarting the stepwise workflow]' \
-  '--durations=[Show N slowest setup/test durations (N=0 for all)]:number' \
-  '--durations-min=[Minimal duration in seconds for inclusion in slowest list]:number' \
-  '*'{-v,--verbose}'[Increase verbosity]' \
-  '--no-header[Disable header]' \
-  '--no-summary[Disable summary]' \
-  '--no-fold-skipped[Do not fold skipped tests in short summary]' \
-  '--force-short-summary[Force condensed summary output regardless of verbosity level]' \
-  '(-q --quiet)'{-q,--quiet}'[Decrease verbosity]' \
-  '--verbosity=[Set verbosity]:verbosity level' \
-  '-r+[Show extra test summary info as specified by chars]:chars' \
-  '(--disable-warnings --disable-pytest-warnings)'{--disable-warnings,--disable-pytest-warnings}'[Disable warnings summary]' \
-  '(-l --showlocals)'{-l,--showlocals}'[Show locals in tracebacks]' \
-  '--no-showlocals[Hide locals in tracebacks]' \
-  '--tb=[Traceback print mode]:style:(auto long short line native no)' \
-  '--xfail-tb[Show tracebacks for xfail]' \
-  '--show-capture=[Controls how captured stdout/stderr/log is shown on failed tests]:method:(no stdout stderr log all)' \
-  '--full-trace[Do not cut any tracebacks]' \
-  '--color=[Color terminal output]:color:(yes no auto)' \
-  '--code-highlight=[Whether code should be highlighted]:highlight:(yes no)' \
-  '--pastebin=[Send failed|all info to bpaste.net pastebin service]:mode' \
-  '(--junitxml --junit-xml)'{--junitxml,--junit-xml}'=[Create junit-xml style report file at given path]:path:_files' \
-  '(--junitprefix --junit-prefix)'{--junitprefix,--junit-prefix}'=[Prepend prefix to classnames in junit-xml output]:string' \
-  '*'{-W,--pythonwarnings}'+[Set which warnings to report]:warnings' \
-  '(--collect-only --co)'{--collect-only,--co}'[Only collect tests, do not execute them]' \
-  '--pyargs[Try to interpret all arguments as Python packages]' \
-  '*--ignore=[Ignore path during collection]:path:_files' \
-  '*--ignore-glob=[Ignore path pattern during collection]:path pattern' \
-  '*--deselect=[Deselect item (via node id prefix) during collection]:node id prefix' \
-  '--confcutdir=[Only load conftest.py relative to specified dir]:dir:_files -/' \
-  '--noconftest[Do not load any conftest.py files]' \
-  '--keep-duplicates[Keep duplicate tests]' \
-  '--collect-in-virtualenv[Do not ignore tests in a local virtualenv directory]' \
-  '--continue-on-collection-errors[Force test execution even if collection errors occur]' \
-  '--import-mode=[Prepend/append to sys.path when importing test modules and conftest files]:mode:(prepend append importlib)' \
-  '--doctest-modules[Run doctests in all .py modules]' \
-  '--doctest-report=[Choose another output format for diffs on doctest failure]:format:(none cdiff ndiff udiff only_first_failure)' \
-  '--doctest-glob=[Doctests file matching pattern]:pattern' \
-  '--doctest-ignore-import-errors[Ignore doctest collection errors]' \
-  '--doctest-continue-on-failure[For a given doctest, continue to run after the first failure]' \
-  '(-c --config-file)'{-c,--config-file}'[Load configuration from FILE]:config file:_files' \
-  '--rootdir=[Define root directory for tests]:root directory:_files -/' \
-  '--basetemp=[Base temporary directory for this test run]:dir:_files -/' \
-  '*'{-V,--version}'[Display pytest version and information about plugins]' \
-  '(-h --help)'{-h,--help}'[Show help message and configuration info]' \
-  '*-p[Early-load given plugin module name or entry point]:plugin' \
-  '--disable-plugin-autoload[Disable plugin auto-loading through entry point packaging metadata]' \
-  '--trace-config[Trace considerations of conftest.py files]' \
-  '--debug=[Store internal tracing debug information in this log file]::log file:_files' \
-  '*'{-o,--override-ini}'+[Override ini option]:override' \
-  '--assert=[Control assertion debugging tools]:mode:(plain rewrite)' \
-  '--setup-only[Only setup fixtures, do not execute tests]' \
-  '--setup-show[Show setup of fixtures while executing tests]' \
-  '--setup-plan[Show what fixtures and tests would be executed but do not execute anything]' \
-  '--log-level=[Level of messages to catch/display]:level' \
-  '--log-format=[Log format used by the logging module]:format' \
-  '--log-date-format=[Log date format used by the logging module]:date format' \
-  '--log-cli-level=[CLI logging level]:level' \
-  '--log-cli-format=[Log format used by the logging module]:format' \
-  '--log-cli-date-format=[Log date format used by the logging module]:date format' \
-  '--log-file=[Path to a file when logging will be written to]:file:_files' \
-  '--log-file-mode=[Log file open mode]:mode:(w a)' \
-  '--log-file-level=[Log file logging level]:level' \
-  '--log-file-format=[Log format used by the logging module]:format' \
-  '--log-file-date-format=[Log date format used by the logging module]:date format' \
-  '--log-auto-indent=[Auto-indent multiline messages passed to the logging module]:value' \
-  '*--log-disable=[Disable a logger by name]:logger' \
-  '--fzf=[Select tests to be run using fzf]::query' \
-  '--fzf-bat-preview[Use bat as fzf preview command]' \
-  '--typeguard-packages=[comma separated name list of packages and modules to instrument for type checking]:packages' \
-  '--typeguard-debug-instrumentation[print all instrumented code to stderr]' \
-  '--typeguard-typecheck-fail-callback=[module\:varname reference to a function to handle a TypeCheckError]:callback' \
-  '--typeguard-forward-ref-policy=[determines how to deal with unresolveable forward references in type annotations]:policy:(ERROR WARN IGNORE)' \
-  '--typeguard-collection-check-strategy=[determines how thoroughly to check collections]:strategy:(FIRST_ITEM ALL_ITEMS)' \
-  '*:file or directory:_files'
+_pytest_summary_chars() {
+  _values -s '' 'summary info chars' \
+    'f[failed]' \
+    'E[error]' \
+    's[skipped]' \
+    'x[xfailed]' \
+    'X[xpassed]' \
+    'p[passed]' \
+    'P[passed with output]' \
+    'a[all except passed]' \
+    'A[all]' \
+    'w[warnings]' \
+    'N[reset list]'
+}
+
+_pytest_log_levels() {
+  local -a levels
+  levels=(CRITICAL ERROR WARNING INFO DEBUG NOTSET)
+  _describe -t log-levels 'log level' levels
+}
+
+_pytest_ini_options() {
+  local key="${PREFIX%%=*}"
+  local -a opts
+  opts=(
+    'markers:Register new markers for test functions'
+    'empty_parameter_set_mark:Default marker for empty parametersets'
+    'strict_config:Raise errors on configuration parsing warnings'
+    'strict_markers:Raise errors on unregistered markers'
+    'strict:Enable all strictness options'
+    'filterwarnings:Patterns for warnings.filterwarnings'
+    'norecursedirs:Directory patterns to avoid for recursion'
+    'testpaths:Directories to search for tests'
+    'collect_imported_tests:Collect tests in imported modules outside testpaths'
+    'consider_namespace_packages:Consider namespace packages during import'
+    'usefixtures:List of default fixtures for project'
+    'python_files:Glob patterns for Python test module discovery'
+    'python_classes:Prefixes or glob names for test class discovery'
+    'python_functions:Prefixes or glob names for test function discovery'
+    'disable_test_id_escaping_and_forfeit_all_rights_to_community_support:Disable string escaping for non-ASCII characters'
+    'strict_parametrization_ids:Emit error on non-unique parameter set IDs'
+    'console_output_style:Console output style'
+    'verbosity_test_cases:Verbosity level for test case execution'
+    'strict_xfail:Default for strict parameter of xfail markers'
+    'tmp_path_retention_count:Number of sessions to keep tmp_path directories'
+    'tmp_path_retention_policy:Policy for keeping tmp_path directories'
+    'enable_assertion_pass_hook:Enable pytest_assertion_pass hook'
+    'truncation_limit_lines:Threshold of lines before truncation'
+    'truncation_limit_chars:Threshold of characters before truncation'
+    'verbosity_assertions:Verbosity level for assertions'
+    'junit_suite_name:Test suite name for JUnit report'
+    'junit_logging:Write captured log messages to JUnit report'
+    'junit_log_passing_tests:Capture log info for passing tests in JUnit report'
+    'junit_duration_report:Duration time to report in JUnit report'
+    'junit_family:Emit XML for JUnit schema family'
+    'doctest_optionflags:Option flags for doctests'
+    'doctest_encoding:Encoding used for doctest files'
+    'cache_dir:Cache directory path'
+    'log_level:Default value for --log-level'
+    'log_format:Default value for --log-format'
+    'log_date_format:Default value for --log-date-format'
+    'log_cli:Enable live logging during test run'
+    'log_cli_level:Default value for --log-cli-level'
+    'log_cli_format:Default value for --log-cli-format'
+    'log_cli_date_format:Default value for --log-cli-date-format'
+    'log_file:Default value for --log-file'
+    'log_file_mode:Default value for --log-file-mode'
+    'log_file_level:Default value for --log-file-level'
+    'log_file_format:Default value for --log-file-format'
+    'log_file_date_format:Default value for --log-file-date-format'
+    'log_auto_indent:Default value for --log-auto-indent'
+    'faulthandler_timeout:Dump thread tracebacks if test exceeds timeout seconds'
+    'faulthandler_exit_on_timeout:Exit test process on faulthandler timeout'
+    'verbosity_subtests:Verbosity level for subtests'
+    'addopts:Extra command line options'
+    'minversion:Minimally required pytest version'
+    'pythonpath:Add paths to sys.path'
+    'required_plugins:Plugins required for pytest to run'
+    'anyio_mode:AnyIO plugin mode'
+    'typeguard-packages:Packages and modules to instrument for type checking'
+    'typeguard-debug-instrumentation:Print instrumented code to stderr'
+    'typeguard-typecheck-fail-callback:Callback reference on TypeCheckError'
+    'typeguard-forward-ref-policy:Policy for unresolveable forward references'
+    'typeguard-collection-check-strategy:Collection checking thoroughness'
+    'enable_beautiful_traceback:Enable beautiful traceback plugin'
+    'enable_beautiful_traceback_local_stack_only:Show only local code in tracebacks'
+    'beautiful_traceback_exclude_patterns:Regex patterns to exclude traceback frames'
+    'beautiful_traceback_show_aliases:Show aliases for entries in sys.path'
+  )
+  if compset -P '*='; then
+    case "$key" in
+      strict_config|strict_markers|strict|collect_imported_tests|consider_namespace_packages|disable_test_id_escaping_and_forfeit_all_rights_to_community_support|strict_parametrization_ids|strict_xfail|enable_assertion_pass_hook|junit_log_passing_tests|log_cli|faulthandler_exit_on_timeout|typeguard-debug-instrumentation|enable_beautiful_traceback|enable_beautiful_traceback_local_stack_only|beautiful_traceback_show_aliases)
+        _values 'boolean' true false
+        ;;
+      console_output_style)
+        _values 'style' classic progress count progress-even-when-capture-no
+        ;;
+      tmp_path_retention_policy)
+        _values 'policy' all failed none
+        ;;
+      junit_logging)
+        _values 'logging' no log system-out system-err out-err all
+        ;;
+      junit_duration_report)
+        _values 'duration' total call
+        ;;
+      junit_family)
+        _values 'family' legacy xunit1 xunit2
+        ;;
+      log_file_mode)
+        _values 'mode' w a
+        ;;
+      log_level|log_cli_level|log_file_level)
+        _pytest_log_levels
+        ;;
+      log_file)
+        _files
+        ;;
+      cache_dir)
+        _files -/
+        ;;
+      anyio_mode)
+        _values 'mode' strict auto
+        ;;
+      typeguard-forward-ref-policy)
+        _values 'policy' ERROR WARN IGNORE
+        ;;
+      typeguard-collection-check-strategy)
+        _values 'strategy' FIRST_ITEM ALL_ITEMS
+        ;;
+    esac
+  else
+    _describe -t ini-options 'ini option' opts -qS '='
+  fi
+}
+
+_pytest() {
+  _arguments -S \
+    '-k+[Only run tests matching substring expression]:expression:' \
+    '-m+[Only run tests matching mark expression]:mark expression:' \
+    '--markers[Show builtin, plugin, and per-project markers]' \
+    '(-x --exitfirst)'{-x,--exitfirst}'[Exit instantly on first error or failed test]' \
+    '--maxfail=[Exit after first num failures or errors]:number:' \
+    '--strict-config[Enable strict_config option]' \
+    '--strict-markers[Enable strict_markers option]' \
+    '--strict[Enable strict option]' \
+    '(--fixtures --funcargs)'{--fixtures,--funcargs}'[Show available fixtures sorted by plugin appearance]' \
+    '--fixtures-per-test[Show fixtures per test]' \
+    '--pdb[Start interactive Python debugger on errors or KeyboardInterrupt]' \
+    '--pdbcls=[Specify custom interactive Python debugger for use with --pdb]:debugger class:' \
+    '--trace[Immediately break when running each test]' \
+    '(-s --capture)--capture=[Per-test capturing method]:method:(fd sys no tee-sys)' \
+    '(-s --capture)-s[Shortcut for --capture=no]' \
+    '--runxfail[Report results of xfail tests as if not marked]' \
+    '(--lf --last-failed)'{--lf,--last-failed}'[Rerun only tests that failed at last run]' \
+    '(--ff --failed-first)'{--ff,--failed-first}'[Run all tests with last failures first]' \
+    '(--nf --new-first)'{--nf,--new-first}'[Run tests from new files first then by mtime]' \
+    '--cache-show=[Show cache contents without collecting or running tests]::glob:' \
+    '--cache-clear[Remove all cache contents at start of test run]' \
+    '(--lfnf --last-failed-no-failures)'{--lfnf=,--last-failed-no-failures=}'[Behavior with --lf when no previous failures exist]:mode:(all none)' \
+    '(--sw --stepwise)'{--sw,--stepwise}'[Exit on test failure and continue from last failing test next time]' \
+    '(--sw-skip --stepwise-skip)'{--sw-skip,--stepwise-skip}'[Ignore first failing test and stop on next failing test]' \
+    '(--sw-reset --stepwise-reset)'{--sw-reset,--stepwise-reset}'[Reset stepwise state and restart stepwise workflow]' \
+    '--durations=[Show N slowest setup/test durations (0 for all)]:count:' \
+    '--durations-min=[Minimal duration in seconds for inclusion in slowest list]:seconds:' \
+    '*'{-v,--verbose}'[Increase verbosity]' \
+    '--no-header[Disable header]' \
+    '--no-summary[Disable summary]' \
+    '--no-fold-skipped[Do not fold skipped tests in short summary]' \
+    '--force-short-summary[Force condensed summary output regardless of verbosity level]' \
+    '*'{-q,--quiet}'[Decrease verbosity]' \
+    '--verbosity=[Set verbosity level]:level:' \
+    '-r+[Show extra test summary info]:chars:_pytest_summary_chars' \
+    '(--disable-warnings --disable-pytest-warnings)'{--disable-warnings,--disable-pytest-warnings}'[Disable warnings summary]' \
+    '(-l --showlocals --no-showlocals)'{-l,--showlocals}'[Show locals in tracebacks]' \
+    '(-l --showlocals --no-showlocals)--no-showlocals[Hide locals in tracebacks]' \
+    '--tb=[Traceback print mode]:style:(auto long short line native no)' \
+    '--xfail-tb[Show tracebacks for xfail]' \
+    '--show-capture=[Control how captured output is shown on failed tests]:mode:(no stdout stderr log all)' \
+    '--full-trace[Do not cut any tracebacks]' \
+    '--color=[Color terminal output]:color:(yes no auto)' \
+    '--code-highlight=[Whether code should be highlighted]:highlight:(yes no)' \
+    '--pastebin=[Send test info to bpaste.net pastebin service]:mode:(failed all)' \
+    '(--junitxml --junit-xml)'{--junitxml=,--junit-xml=}'[Create junit-xml style report file at path]:file:_files' \
+    '(--junitprefix --junit-prefix)'{--junitprefix=,--junit-prefix=}'[Prepend prefix to classnames in junit-xml output]:prefix:' \
+    '*'{-W+,--pythonwarnings=}'[Set which warnings to report]:warning filter:(default error ignore always module once)' \
+    '(--collect-only --co)'{--collect-only,--co}'[Only collect tests without executing them]' \
+    '--pyargs[Try to interpret all arguments as Python packages]' \
+    '*--ignore=[Ignore path during collection]:path:_files' \
+    '*--ignore-glob=[Ignore path pattern during collection]:glob pattern:' \
+    '*--deselect=[Deselect item via node id prefix during collection]:nodeid prefix:' \
+    '--confcutdir=[Only load conftest.py files relative to specified dir]:directory:_files -/' \
+    '--noconftest[Do not load any conftest.py files]' \
+    '--keep-duplicates[Keep duplicate tests]' \
+    '--collect-in-virtualenv[Do not ignore tests in a local virtualenv directory]' \
+    '--continue-on-collection-errors[Force test execution even if collection errors occur]' \
+    '--import-mode=[Import mode for test modules and conftest files]:mode:(prepend append importlib)' \
+    '--doctest-modules[Run doctests in all .py modules]' \
+    '--doctest-report=[Output format for diffs on doctest failure]:format:(none cdiff ndiff udiff only_first_failure)' \
+    '--doctest-glob=[Doctests file matching pattern]:pattern:' \
+    '--doctest-ignore-import-errors[Ignore doctest collection errors]' \
+    '--doctest-continue-on-failure[Continue running doctest after first failure]' \
+    '(-c --config-file)'{-c+,--config-file=}'[Load configuration from FILE]:config file:_files' \
+    '--rootdir=[Define root directory for tests]:directory:_files -/' \
+    '--basetemp=[Base temporary directory for this test run]:directory:_files -/' \
+    '*'{-V,--version}'[Display pytest version and plugin information]' \
+    '(- *)'{-h,--help}'[Show help message and configuration info]' \
+    '*-p+[Early-load given plugin module name or entry point]:plugin name:' \
+    '--disable-plugin-autoload[Disable plugin auto-loading through entry point metadata]' \
+    '--trace-config[Trace considerations of conftest.py files]' \
+    '--debug=[Store internal tracing debug information in log file]::debug file:_files' \
+    '*'{-o+,--override-ini=}'[Override configuration option with option=value style]:option=value:_pytest_ini_options' \
+    '--assert=[Control assertion debugging tools]:mode:(plain rewrite)' \
+    '--setup-only[Only setup fixtures without executing tests]' \
+    '--setup-show[Show setup of fixtures while executing tests]' \
+    '--setup-plan[Show what fixtures and tests would be executed without running]' \
+    '--log-level=[Level of messages to catch or display]:level:_pytest_log_levels' \
+    '--log-format=[Log format used by logging module]:format:' \
+    '--log-date-format=[Log date format used by logging module]:date format:' \
+    '--log-cli-level=[CLI logging level]:level:_pytest_log_levels' \
+    '--log-cli-format=[CLI log format used by logging module]:format:' \
+    '--log-cli-date-format=[CLI log date format used by logging module]:date format:' \
+    '--log-file=[Path to file where logging will be written]:log file:_files' \
+    '--log-file-mode=[Log file open mode]:mode:(w a)' \
+    '--log-file-level=[Log file logging level]:level:_pytest_log_levels' \
+    '--log-file-format=[Log file format used by logging module]:format:' \
+    '--log-file-date-format=[Log file date format used by logging module]:date format:' \
+    '--log-auto-indent=[Auto-indent multiline log messages]:indent:(true on false off)' \
+    '*--log-disable=[Disable a logger by name]:logger name:' \
+    '--fzf=[Select tests to be run using fzf]::initial query:' \
+    '--fzf-bat-preview[Use bat as fzf preview command]' \
+    '--typeguard-packages=[Comma-separated packages and modules to instrument]:packages:' \
+    '--typeguard-debug-instrumentation[Print all instrumented code to stderr]' \
+    '--typeguard-typecheck-fail-callback=[Reference to function called to handle TypeCheckError]:callback:' \
+    '--typeguard-forward-ref-policy=[Policy for unresolveable forward references in type annotations]:policy:(ERROR WARN IGNORE)' \
+    '--typeguard-collection-check-strategy=[How thoroughly to check collections]:strategy:(FIRST_ITEM ALL_ITEMS)' \
+    '--structlog-output=[Enable output capture on test failure and write to DIR]:directory:_files -/' \
+    '--no-structlog[Disable all structlog pytest capture functionality]' \
+    '--slow-test-threshold=[Duration threshold in seconds above which passing tests are reported as slow]:seconds:' \
+    '--enable-beautiful-traceback[Enable beautiful traceback plugin]' \
+    '--enable-beautiful-traceback-local-stack-only[Show only local code in tracebacks]' \
+    '--beautiful-traceback-exclude-patterns=[Exclude traceback frames matching regex patterns]:patterns:' \
+    '--beautiful-traceback-show-aliases[Show Aliases for entries in sys.path section]' \
+    '*:file or directory:_files'
+}
+
+_pytest "$@"
+

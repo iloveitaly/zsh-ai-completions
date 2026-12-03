@@ -1,9 +1,10 @@
 #compdef muse
-_muse_subcommands() {
+
+_muse_commands() {
   local -a commands
   commands=(
     'resume:Resume a previous session'
-    'exec:Run one prompt non-interactively'
+    'exec:Run one prompt non-interactively (headless)'
     'config:Validate enterprise configuration documents'
     'export:Export a session transcript to a file'
     'trace:Inspect a recorded session or run trace'
@@ -12,9 +13,9 @@ _muse_subcommands() {
     'voice:Transcribe an audio clip into text'
     'plugins:Validate and manage plugin bundles'
     'sandbox:Check or set up the OS sandbox'
-    'schema:Export the MSP wire schema'
+    'schema:Export the MSP wire schema (JSON Schema or TypeScript)'
     'serve:Serve an MSP session host over stdio'
-    'mxp:MXP execution protocol commands'
+    'mxp:MXP execution protocol commands (serve an executor)'
     'attach:Attach this terminal to a live session'
     'acp:Serve the Agent Client Protocol to an editor over stdio'
     'session-message:List or send cross-session messages'
@@ -23,941 +24,866 @@ _muse_subcommands() {
     'auth:Store provider API credentials'
     'login:Log in to a provider'
     'logout:Remove stored provider credentials'
-    'usage:Show subscription allowance'
+    'usage:Show your subscription allowance'
     'init:Scaffold agent config in this workspace'
   )
   _describe -t commands 'muse command' commands
 }
+
 _muse_resume() {
   _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
     '--last[Resume the most recent session in this workspace]' \
-    '*:session-ref:'
+    '--agents=[Supply one ephemeral agent-definition overlay]:json:' \
+    '--provider=[Startup provider]:mode:(echo meta local)' \
+    '--preset=[Run a built-in preset]:preset:(native-basic miniswe empty ac_orch openai-apply-patch)' \
+    '--model=[Model id for non-echo providers]:model:' \
+    '--contributor-mode=[Per-run contributor mode override]:mode:(on off)' \
+    '*'{-c+,--config=}'[Set one setting for this run (KEY=VALUE)]:key=value:' \
+    '(--reasoning-effort --effort)'{--reasoning-effort=,--effort=}'[Meta reasoning effort]:effort:(none minimal low medium high xhigh max ultra)' \
+    '--base-url=[Override the Meta provider base URL]:url:' \
+    '--image=[Attach a local image file to the next submitted prompt]:image:_files' \
+    '--workspace=[Register policy-gated workspace tools rooted at PATH]:directory:_files -/' \
+    '(-w --worktree)'{-w+,--worktree=}'[Session Git worktree (bare -w means create)]::mode:(off create existing)' \
+    '--worktree-base=[Base ref for --worktree create]:ref:' \
+    '--worktree-existing=[Existing worktree path for --worktree existing]:directory:_files -/' \
+    '(--no-parallel-tool-calls)--parallel-tool-calls[Enable Meta API parallel tool calls]' \
+    '(--parallel-tool-calls)--no-parallel-tool-calls[Disable Meta API parallel tool calls]' \
+    '--subagent-worktree-isolation[Compatibility flag for subagent worktree isolation]' \
+    '--approval-mode=[Tool approval mode]:mode:(untrusted on-request never)' \
+    '--permission-profile=[Select a named permission profile for this session]:id:' \
+    '--approval-judge=[LLM approval judge for Prompt-bound calls]:mode:(off on)' \
+    '--no-session-log[Do not persist session event logs to disk]' \
+    '--echo-delay-ms=[Deterministic echo reply delay (echo provider only)]:ms:' \
+    '--yolo[Disable approval and sandbox, trust this workspace, enable async questions]' \
+    '--disable-request-user-input[Withhold request_user_input for this run]' \
+    '--trust-workspace[Trust this workspace for this run without saving trust]' \
+    '--disable-approval[Disable tool approval prompts for this workspace run]' \
+    '--disable-sandbox[Disable shell filesystem/network sandboxing for this run]' \
+    '--sandbox-network=[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
+    '--disable-write[Disable non-shell workspace filesystem writes]' \
+    '--disable-shell[Disable workspace shell execution]' \
+    '--enable-shell-tool[Use the legacy shell tool instead of the managed platform shell]' \
+    '1:session ref:'
 }
+
 _muse_exec() {
   _arguments -S \
-    '--json[Emit machine readable JSONL events on stdout]' \
-    '--prompt-file[Read the prompt from a file instead of an argument]:path:_files' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit machine-readable JSONL events on stdout]' \
+    '--prompt-file=[Read the prompt from a file instead of an argument]:file:_files' \
     '--api-key-stdin[Read the provider API key from stdin]' \
-    '--provider[Startup provider]:mode:(echo meta local)' \
-    '--preset[Run a built-in preset]:name:(native-basic miniswe empty ac_orch openai-apply-patch)' \
-    '--permission-profile[Select a named permission profile for this session]:id:' \
-    '--model[Model id for non-echo providers]:id:' \
-    '--contributor-mode[Per-run contributor mode override]:mode:(on off)' \
-    '*{-c,--config}[Set one setting for this run]:KEY=VALUE:' \
-    '{--reasoning-effort,--effort}[Meta reasoning effort]:effort:(none minimal low medium high xhigh max ultra)' \
-    '--parallel-tool-calls[Enable Meta API parallel tool calls]' \
-    '--no-parallel-tool-calls[Disable Meta API parallel tool calls]' \
-    '--base-url[Override the provider base URL]:url:' \
-    '*--image[Attach a local image file]:path:_files' \
-    '--workspace[Root policy gated workspace tools at PATH]:path:_files -/' \
-    '{-w,--worktree}[Session git worktree]::mode:(off create existing)' \
-    '--worktree-base[Base ref for worktree create]:ref:' \
-    '--worktree-existing[Existing worktree path for worktree existing]:path:_files -/' \
-    '--context-compaction-strategy[Context compaction strategy]:id:(summary-preserved-suffix/v1 prefix-extension-summary/v1 prefix-extension-inventory-summary/v1)' \
-    '--context-compaction-soft-threshold[Soft compaction threshold]:frac:' \
-    '--context-compaction-hard-threshold[Hard compaction threshold]:frac:' \
-    '--output-schema[Shape the final answer with the JSON schema in FILE]:file:_files' \
-    '--max-model-steps[Cap the number of model steps]:n:' \
-    '--max-tool-output-bytes[Cap tool output bytes fed back to the model]:n:' \
-    '--session-id[Use a specific session id]:uuid:' \
+    '--provider=[Startup provider]:mode:(echo meta local)' \
+    '--preset=[Run a built-in preset]:preset:(native-basic miniswe empty ac_orch openai-apply-patch)' \
+    '--permission-profile=[Select a named permission profile for this session]:id:' \
+    '--model=[Model id for non-echo providers]:model:' \
+    '--contributor-mode=[Per-run contributor mode override]:mode:(on off)' \
+    '*'{-c+,--config=}'[Set one setting for this run (KEY=VALUE)]:key=value:' \
+    '(--reasoning-effort --effort)'{--reasoning-effort=,--effort=}'[Meta reasoning effort]:effort:(none minimal low medium high xhigh max ultra)' \
+    '(--no-parallel-tool-calls)--parallel-tool-calls[Enable Meta API parallel tool calls]' \
+    '(--parallel-tool-calls)--no-parallel-tool-calls[Disable Meta API parallel tool calls]' \
+    '--base-url=[Override the provider base URL]:url:' \
+    '*--image=[Attach a local image file]:image:_files' \
+    '--workspace=[Root policy-gated workspace tools at PATH]:directory:_files -/' \
+    '(-w --worktree)'{-w+,--worktree=}'[Session git worktree (bare -w means create)]::mode:(off create existing)' \
+    '--worktree-base=[Base ref for --worktree create]:ref:' \
+    '--worktree-existing=[Existing worktree path for --worktree existing]:directory:_files -/' \
+    '--context-compaction-strategy=[Context compaction strategy]:strategy:(summary-preserved-suffix/v1 prefix-extension-summary/v1 prefix-extension-inventory-summary/v1)' \
+    '--context-compaction-soft-threshold=[Soft compaction threshold]:fraction:' \
+    '--context-compaction-hard-threshold=[Hard compaction threshold]:fraction:' \
+    '--output-schema=[Shape the final answer with the JSON schema in FILE]:file:_files' \
+    '--max-model-steps=[Cap the number of model steps]:steps:' \
+    '--max-tool-output-bytes=[Cap tool output bytes fed back to the model]:bytes:' \
+    '--session-id=[Use a specific session id]:uuid:' \
     '--allow-workspace-switch[Allow switching the workspace mid-run]' \
     '--user-input-auto-resolve[Offer request_user_input and auto-cancel prompts]' \
-    '--subagent-worktree-isolation[Compatibility flag for worktree isolation]' \
+    '--subagent-worktree-isolation[Compatibility flag for subagent worktree isolation]' \
     '--disable-web-tools[Disable web tools for this run]' \
     '--disable-reminders[Disable reminder agents for this run]' \
     '--disable-request-user-input[Withhold request_user_input for this run]' \
     '--no-foreign-personal-context[Exclude foreign personal rules and skills from this run]' \
     '--no-session-log[Do not persist session event logs to disk]' \
-    '--approval-mode[Tool approval mode]:mode:(untrusted on-request never)' \
-    '--approval-judge[LLM approval judge for Prompt-bound calls]:mode:(off on)' \
-    '{-h,--help}[Print help]' \
+    '--approval-mode=[Tool approval mode]:mode:(untrusted on-request never)' \
+    '--approval-judge=[LLM approval judge for Prompt-bound calls]:mode:(off on)' \
     '--yolo[Disable approval and sandbox, trust this workspace]' \
-    '--trust-workspace[Load this workspace skills and rules]' \
+    '--trust-workspace[Load workspace skills and rules for this run]' \
     '--disable-approval[Disable tool approval prompts for this run]' \
-    '--disable-sandbox[Disable shell filesystem and network sandboxing for this run]' \
-    '--sandbox-network[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
+    '--disable-sandbox[Disable shell filesystem/network sandboxing for this run]' \
+    '--sandbox-network=[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
     '--disable-write[Disable non-shell workspace filesystem writes]' \
     '--disable-shell[Disable workspace shell execution]' \
     '--enable-shell-tool[Use the legacy shell tool instead of the managed platform shell]' \
-    '*:prompt:'
+    '1:prompt:'
 }
-_muse_config_subcommands() {
-  local -a commands
-  commands=(
+
+_muse_config_validate() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--plane=[Enterprise configuration plane]:plane:(defaults policy)' \
+    '--file=[Enterprise configuration document path]:file:_files'
+}
+
+_muse_config_status() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]'
+}
+
+_muse_config() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a subcommands
+  subcommands=(
     'validate:Validate an enterprise plane document'
     'status:Show enterprise configuration status'
   )
-  _describe -t commands 'muse config command' commands
-}
-_muse_config_validate() {
-  _arguments -S \
-    '--plane[Enterprise plane to validate]:plane:(defaults policy)' \
-    '--file[Plane document path]:file:_files' \
-    '{-h,--help}[Print help]'
-}
-_muse_config_status() {
-  _arguments -S \
-    '--json[Emit machine readable output]' \
-    '{-h,--help}[Print help]'
-}
-_muse_config() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_config_subcommands' \
-    '*:: :->args' && return
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "config command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        validate)
-          _muse_config_validate "$@" ;;
-        status)
-          _muse_config_status "$@" ;;
+        validate) _muse_config_validate ;;
+        status) _muse_config_status ;;
       esac
       ;;
   esac
 }
+
 _muse_export() {
   _arguments -S \
-    '--session[Session UUID or path to session file]:session:' \
-    '--last[Skip the picker and export the most recent session]' \
-    '--out[Write the document to file]:file:_files' \
-    '--redacted[Share safe variant with redacted payload strings]' \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--session=[Session UUID or path to session.jsonl file]:session or file:_files' \
+    '--last[Export the most recent retained session for the current workspace]' \
+    '--out=[Write the exported JSON document to a file]:file:_files' \
+    '--redacted[Share-safe variant with telemetry redaction rules]'
 }
-_muse_trace_subcommands() {
-  local -a commands
-  commands=(
-    'inspect:Inspect a recorded session trace'
-  )
-  _describe -t commands 'muse trace command' commands
-}
+
 _muse_trace_inspect() {
   _arguments -S \
-    '--fixture[Golden trace fixture path or bare name]:path:_files' \
-    '--session-log[Session log JSONL file to inspect]:file:_files' \
-    '--run-id[Project only this run stream]:uuid:' \
-    '--all-runs[Project every run stream as one section per run]' \
-    '--causal[Reconstruct ID-only cross-agent evidence from retained log]' \
-    '--run-log[Run stream runtime log file]:file:_files' \
-    '--task-log[Task stream runtime log file]:file:_files' \
-    '--render-mode[Report detail level]:mode:(compact default verbose)' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--fixture=[Golden-trace fixture path or bare name]:fixture:_files' \
+    '--session-log=[Session-log JSONL file to inspect]:file:_files' \
+    '--run-id=[Project only this run stream of --session-log]:uuid:' \
+    '--all-runs[Project every run stream of --session-log as one section per run]' \
+    '--causal[Reconstruct ID-only cross-agent evidence from retained session log]' \
+    '--run-log=[Run-stream runtime log JSONL file]:file:_files' \
+    '--task-log=[Task-stream runtime log JSONL file]:file:_files' \
+    '--render-mode=[Report detail level]:mode:(compact default verbose)' \
     '--include-positions[Include source positions in the report]' \
-    '--max-text-bytes[Truncate rendered text values to N bytes]:n:' \
-    '--format[Output format]:format:(text json)' \
-    '{-h,--help}[Print help]'
+    '--max-text-bytes=[Truncate rendered text values to N bytes]:bytes:' \
+    '--format=[Output format]:format:(text json)'
 }
+
 _muse_trace() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_trace_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'inspect:Inspect a recorded session trace'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "trace command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        inspect)
-          _muse_trace_inspect "$@" ;;
+        inspect) _muse_trace_inspect ;;
       esac
       ;;
   esac
 }
-_muse_model_profile_subcommands() {
-  local -a commands
-  commands=(
-    'show:Show what one model resolves to per knob'
-  )
-  _describe -t commands 'muse model-profile command' commands
-}
+
 _muse_model_profile_show() {
   _arguments -S \
-    '--effort[Effort tier]:tier:(none minimal low medium high xhigh max ultra)' \
-    '{-h,--help}[Print help]' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--effort=[Reasoning effort tier]:effort:(none minimal low medium high xhigh max ultra)' \
     '1:model:'
 }
+
 _muse_model_profile() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_model_profile_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'show:Show what a model resolves to per knob and effort tier'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "model-profile command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        show)
-          _muse_model_profile_show "$@" ;;
+        show) _muse_model_profile_show ;;
       esac
       ;;
   esac
 }
-_muse_skills_subcommands() {
-  local -a commands
-  commands=(
-    'list:List skills'
-    'inspect:Inspect a skill'
-    'enable:Enable a skill'
-    'user-only:Restrict a skill to user scope'
-    'disable:Disable a skill'
-    'validate:Validate a skill path'
-    'install:Install a skill from a path'
-    'import:Import skills from another agent'
-    'update:Update a skill'
-    'uninstall:Uninstall a skill'
-  )
-  _describe -t commands 'muse skills command' commands
-}
+
 _muse_skills_list() {
   _arguments -S \
-    '--source[Skill source]:source:(all user project built-in plugin)' \
-    '--enabled-only[Show enabled skills only]' \
-    '--workspace[Workspace path]:path:_files -/' \
-    '--trust-workspace[Trust workspace for this run]' \
-    '--json[Emit machine readable output]'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--source=[Filter by skill source]:source:(all user project built-in plugin)' \
+    '--enabled-only[Only show enabled skills]' \
+    '--workspace=[Workspace directory]:directory:_files -/' \
+    '--trust-workspace[Trust this workspace for this run]' \
+    '--json[Emit JSON output]'
 }
+
 _muse_skills_inspect() {
   _arguments -S \
-    '--source[Skill source]:source:(all user project built-in plugin)' \
-    '--workspace[Workspace path]:path:_files -/' \
-    '--trust-workspace[Trust workspace for this run]' \
-    '--json[Emit machine readable output]' \
-    '1:skill-id-or-path:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--source=[Filter by skill source]:source:(all user project built-in plugin)' \
+    '--workspace=[Workspace directory]:directory:_files -/' \
+    '--trust-workspace[Trust this workspace for this run]' \
+    '--json[Emit JSON output]' \
+    '1:skill id or path:_files'
 }
+
 _muse_skills_enable() {
   _arguments -S \
-    '--scope[Scope to enable in]:scope:(user project built-in plugin)' \
-    '--workspace[Workspace path]:path:_files -/' \
-    '--trust-workspace[Trust workspace for this run]' \
-    '--json[Emit machine readable output]' \
-    '1:skill-id-or-path:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--scope=[Skill scope]:scope:(user project built-in plugin)' \
+    '--workspace=[Workspace directory]:directory:_files -/' \
+    '--trust-workspace[Trust this workspace for this run]' \
+    '--json[Emit JSON output]' \
+    '1:skill id or path:_files'
 }
+
 _muse_skills_user_only() {
   _arguments -S \
-    '--scope[Scope to restrict]:scope:(user project built-in plugin)' \
-    '--workspace[Workspace path]:path:_files -/' \
-    '--trust-workspace[Trust workspace for this run]' \
-    '--json[Emit machine readable output]' \
-    '1:skill-id-or-path:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--scope=[Skill scope]:scope:(user project built-in plugin)' \
+    '--workspace=[Workspace directory]:directory:_files -/' \
+    '--trust-workspace[Trust this workspace for this run]' \
+    '--json[Emit JSON output]' \
+    '1:skill id or path:_files'
 }
+
 _muse_skills_disable() {
   _arguments -S \
-    '--scope[Scope to disable in]:scope:(user project built-in plugin)' \
-    '--workspace[Workspace path]:path:_files -/' \
-    '--trust-workspace[Trust workspace for this run]' \
-    '--json[Emit machine readable output]' \
-    '1:skill-id-or-path:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--scope=[Skill scope]:scope:(user project built-in plugin)' \
+    '--workspace=[Workspace directory]:directory:_files -/' \
+    '--trust-workspace[Trust this workspace for this run]' \
+    '--json[Emit JSON output]' \
+    '1:skill id or path:_files'
 }
+
 _muse_skills_validate() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
     '1:path:_files'
 }
+
 _muse_skills_install() {
   _arguments -S \
-    '--scope[Install scope]:scope:(user)' \
-    '--name[Skill name]:name:' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--scope=[Installation scope]:scope:(user)' \
+    '--name=[Skill name]:name:' \
     '--force[Overwrite existing skill]' \
-    '--json[Emit machine readable output]' \
+    '--json[Emit JSON output]' \
     '1:path:_files'
 }
+
 _muse_skills_import() {
   _arguments -S \
-    '--from[Source agent to import from]:source:(claude codex)' \
-    '--scope[Install scope]:scope:(user)' \
-    '--dry-run[Show what would be imported]' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--from=[Source tool to import skills from]:source:(claude codex)' \
+    '--scope=[Installation scope]:scope:(user)' \
+    '--dry-run[Preview import without writing changes]' \
     '--force[Overwrite existing skills]' \
-    '--json[Emit machine readable output]'
+    '--json[Emit JSON output]'
 }
+
 _muse_skills_update() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:skill-id:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:skill id:'
 }
+
 _muse_skills_uninstall() {
   _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
     '--keep-files[Keep skill files on disk]' \
-    '--json[Emit machine readable output]' \
-    '1:skill-id:'
+    '--json[Emit JSON output]' \
+    '1:skill id:'
 }
+
 _muse_skills() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_skills_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'list:List available skills'
+    'inspect:Inspect a skill'
+    'enable:Enable a skill'
+    'user-only:Set a skill to user-only'
+    'disable:Disable a skill'
+    'validate:Validate a skill bundle'
+    'install:Install a skill from a path'
+    'import:Import skills from another tool'
+    'update:Update an installed skill'
+    'uninstall:Uninstall an installed skill'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "skills command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        list)
-          _muse_skills_list "$@" ;;
-        inspect)
-          _muse_skills_inspect "$@" ;;
-        enable)
-          _muse_skills_enable "$@" ;;
-        user-only)
-          _muse_skills_user_only "$@" ;;
-        disable)
-          _muse_skills_disable "$@" ;;
-        validate)
-          _muse_skills_validate "$@" ;;
-        install)
-          _muse_skills_install "$@" ;;
-        import)
-          _muse_skills_import "$@" ;;
-        update)
-          _muse_skills_update "$@" ;;
-        uninstall)
-          _muse_skills_uninstall "$@" ;;
+        list) _muse_skills_list ;;
+        inspect) _muse_skills_inspect ;;
+        enable) _muse_skills_enable ;;
+        user-only) _muse_skills_user_only ;;
+        disable) _muse_skills_disable ;;
+        validate) _muse_skills_validate ;;
+        install) _muse_skills_install ;;
+        import) _muse_skills_import ;;
+        update) _muse_skills_update ;;
+        uninstall) _muse_skills_uninstall ;;
       esac
       ;;
   esac
 }
-_muse_voice_subcommands() {
-  local -a commands
-  commands=(
-    'transcribe:Print the words spoken in an audio clip'
-  )
-  _describe -t commands 'muse voice command' commands
-}
+
 _muse_voice_transcribe() {
   _arguments -S \
-    '{-h,--help}[Print help]' \
-    '1:file:_files'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:audio clip:_files'
 }
+
 _muse_voice() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_voice_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'transcribe:Print the words spoken in an audio clip'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "voice command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        transcribe)
-          _muse_voice_transcribe "$@" ;;
+        transcribe) _muse_voice_transcribe ;;
       esac
       ;;
   esac
 }
-_muse_plugins_subcommands() {
-  local -a commands
-  commands=(
-    'install:Install a plugin bundle'
-    'list:List installed or available plugins'
-    'inspect:Inspect one installed plugin'
-    'approve:Trust and enable runtime capability definitions'
-    'reject:Trust and disable runtime capability definitions'
-    'hook:Run plugin hooks'
-    'marketplace:Manage marketplace sources'
-    'enable:Enable an installed plugin'
-    'disable:Disable an installed plugin'
-    'update:Refresh an installed local plugin'
-    'remove:Remove an installed plugin'
-    'validate:Validate a local plugin bundle'
-  )
-  _describe -t commands 'muse plugins command' commands
-}
+
 _muse_plugins_install() {
   _arguments -S \
-    '--scope[Install scope]:scope:(user project)' \
-    '--json[Emit machine readable output]' \
-    '1:plugin:_files'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--scope=[Installation scope]:scope:(user project)' \
+    '--json[Emit JSON output]' \
+    '1:path or plugin@marketplace:_files'
 }
+
 _muse_plugins_list() {
   _arguments -S \
-    '--available[List available plugins]' \
-    '--json[Emit machine readable output]'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--available[List available plugins from configured marketplaces]' \
+    '--json[Emit JSON output]'
 }
+
 _muse_plugins_inspect() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:id:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin id:'
 }
+
 _muse_plugins_approve() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:plugin-id:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin or capability id:'
 }
+
 _muse_plugins_reject() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:plugin-id:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin or capability id:'
 }
-_muse_plugins_enable() {
-  _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:id:'
-}
-_muse_plugins_disable() {
-  _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:id:'
-}
-_muse_plugins_update() {
-  _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:id:'
-}
-_muse_plugins_remove() {
-  _arguments -S \
-    '--delete-data[Delete plugin data]' \
-    '--json[Emit machine readable output]' \
-    '1:id:'
-}
-_muse_plugins_validate() {
-  _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:path:_files'
-}
-_muse_plugins_hook_subcommands() {
-  local -a commands
-  commands=(
-    'test:Run one installed plugin hook against a fixture'
-  )
-  _describe -t commands 'muse plugins hook command' commands
-}
+
 _muse_plugins_hook_test() {
   _arguments -S \
-    '--fixture[Fixture path]:path:_files' \
-    '--json[Emit machine readable output]' \
-    '1:hook-ref:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--fixture=[Fixture file path]:file:_files' \
+    '--json[Emit JSON output]' \
+    '1:hook id:'
 }
+
 _muse_plugins_hook() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_plugins_hook_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'test:Run one installed plugin hook against a fixture'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "plugins hook command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        test)
-          _muse_plugins_hook_test "$@" ;;
+        test) _muse_plugins_hook_test ;;
       esac
       ;;
   esac
 }
-_muse_plugins_marketplace_subcommands() {
-  local -a commands
-  commands=(
-    'add:Add a marketplace source'
-    'list:List configured marketplaces'
-    'update:Refresh a marketplace snapshot'
-    'remove:Remove a marketplace source'
-  )
-  _describe -t commands 'muse plugins marketplace command' commands
-}
+
 _muse_plugins_marketplace_add() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:name:' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:marketplace name:' \
     '2:source:_files'
 }
+
 _muse_plugins_marketplace_list() {
   _arguments -S \
-    '--json[Emit machine readable output]'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]'
 }
+
 _muse_plugins_marketplace_update() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:name:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:marketplace name:'
 }
+
 _muse_plugins_marketplace_remove() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:name:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:marketplace name:'
 }
+
 _muse_plugins_marketplace() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_plugins_marketplace_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'add:Add a local file/directory or Git marketplace source'
+    'list:List configured marketplaces'
+    'update:Refresh a marketplace snapshot explicitly'
+    'remove:Remove a marketplace source and snapshot'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "plugins marketplace command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        add)
-          _muse_plugins_marketplace_add "$@" ;;
-        list)
-          _muse_plugins_marketplace_list "$@" ;;
-        update)
-          _muse_plugins_marketplace_update "$@" ;;
-        remove)
-          _muse_plugins_marketplace_remove "$@" ;;
+        add) _muse_plugins_marketplace_add ;;
+        list) _muse_plugins_marketplace_list ;;
+        update) _muse_plugins_marketplace_update ;;
+        remove) _muse_plugins_marketplace_remove ;;
       esac
       ;;
   esac
 }
+
+_muse_plugins_enable() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin id:'
+}
+
+_muse_plugins_disable() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin id:'
+}
+
+_muse_plugins_update() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:plugin id:'
+}
+
+_muse_plugins_remove() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--delete-data[Delete plugin data as well]' \
+    '--json[Emit JSON output]' \
+    '1:plugin id:'
+}
+
+_muse_plugins_validate() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--json[Emit JSON output]' \
+    '1:path:_files'
+}
+
 _muse_plugins() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_plugins_subcommands' \
-    '*:: :->args' && return
+  local -a subcommands
+  subcommands=(
+    'install:Install a local plugin bundle or marketplace plugin'
+    'list:List installed or available plugins'
+    'inspect:Inspect one installed plugin and its runtime capabilities'
+    'approve:Trust and enable current runtime capability definitions'
+    'reject:Trust and disable current runtime capability definitions'
+    'hook:Run plugin hook commands'
+    'marketplace:Manage plugin marketplaces'
+    'enable:Enable an installed plugin for future runtime loads'
+    'disable:Disable an installed plugin'
+    'update:Refresh an installed local plugin from its source'
+    'remove:Remove an installed plugin record and cached package'
+    'validate:Validate a local plugin bundle without installing or executing it'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "plugins command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        install)
-          _muse_plugins_install "$@" ;;
-        list)
-          _muse_plugins_list "$@" ;;
-        inspect)
-          _muse_plugins_inspect "$@" ;;
-        approve)
-          _muse_plugins_approve "$@" ;;
-        reject)
-          _muse_plugins_reject "$@" ;;
-        hook)
-          _muse_plugins_hook "$@" ;;
-        marketplace)
-          _muse_plugins_marketplace "$@" ;;
-        enable)
-          _muse_plugins_enable "$@" ;;
-        disable)
-          _muse_plugins_disable "$@" ;;
-        update)
-          _muse_plugins_update "$@" ;;
-        remove)
-          _muse_plugins_remove "$@" ;;
-        validate)
-          _muse_plugins_validate "$@" ;;
+        install) _muse_plugins_install ;;
+        list) _muse_plugins_list ;;
+        inspect) _muse_plugins_inspect ;;
+        approve) _muse_plugins_approve ;;
+        reject) _muse_plugins_reject ;;
+        hook) _muse_plugins_hook ;;
+        marketplace) _muse_plugins_marketplace ;;
+        enable) _muse_plugins_enable ;;
+        disable) _muse_plugins_disable ;;
+        update) _muse_plugins_update ;;
+        remove) _muse_plugins_remove ;;
+        validate) _muse_plugins_validate ;;
       esac
       ;;
   esac
 }
-_muse_sandbox_subcommands() {
-  local -a commands
-  commands=(
-    'windows:Manage Windows sandbox setup'
-  )
-  _describe -t commands 'muse sandbox command' commands
-}
-_muse_sandbox_windows_subcommands() {
-  local -a commands
-  commands=(
-    'check:Check the OS sandbox'
-    'setup:Set up the OS sandbox'
-  )
-  _describe -t commands 'muse sandbox windows command' commands
-}
+
 _muse_sandbox_windows_check() {
   _arguments -S \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_sandbox_windows_setup() {
   _arguments -S \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_sandbox_windows() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_sandbox_windows_subcommands' \
-    '*:: :->args' && return
-  case $state in
-    args)
-      case $line[1] in
-        check)
-          _muse_sandbox_windows_check "$@" ;;
-        setup)
-          _muse_sandbox_windows_setup "$@" ;;
-      esac
-      ;;
-  esac
-}
-_muse_sandbox() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_sandbox_subcommands' \
-    '*:: :->args' && return
-  case $state in
-    args)
-      case $line[1] in
-        windows)
-          _muse_sandbox_windows "$@" ;;
-      esac
-      ;;
-  esac
-}
-_muse_schema_subcommands() {
-  local -a commands
-  commands=(
-    'generate-json-schema:Export JSON Schema bundle'
-    'generate-ts:Export TypeScript bundle'
+  local -a subcommands
+  subcommands=(
+    'check:Check the Windows OS sandbox'
+    'setup:Set up the Windows OS sandbox'
   )
-  _describe -t commands 'muse schema command' commands
-}
-_muse_schema_generate_json_schema() {
-  _arguments -S \
-    '--out[Directory to write the export into]:dir:_files -/' \
-    '--experimental[Export the experimental surface]' \
-    '{-h,--help}[Print help]'
-}
-_muse_schema_generate_ts() {
-  _arguments -S \
-    '--out[Directory to write the export into]:dir:_files -/' \
-    '--experimental[Export the experimental surface]' \
-    '{-h,--help}[Print help]'
-}
-_muse_schema() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_schema_subcommands' \
-    '*:: :->args' && return
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "sandbox windows command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        generate-json-schema)
-          _muse_schema_generate_json_schema "$@" ;;
-        generate-ts)
-          _muse_schema_generate_ts "$@" ;;
+        check) _muse_sandbox_windows_check ;;
+        setup) _muse_sandbox_windows_setup ;;
       esac
       ;;
   esac
 }
+
+_muse_sandbox() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a subcommands
+  subcommands=(
+    'windows:Windows OS sandbox commands'
+  )
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "sandbox command" subcommands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        windows) _muse_sandbox_windows ;;
+      esac
+      ;;
+  esac
+}
+
+_muse_schema() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]'
+}
+
 _muse_serve() {
   _arguments -S \
-    '{-h,--help}[Print help]' \
-    '--no-session-log[Use memory-only sessions]' \
-    '--per-session[Serve this connection from a fresh host]' \
-    '*{-c,--config}[Set one setting for this host]:KEY=VALUE:' \
-    '--preset[Existing preset for this host]:name:(native-basic miniswe empty ac_orch openai-apply-patch)' \
-    '--provider[Startup provider for this host]:mode:(echo meta local)' \
-    '--model[Model id for non-echo providers]:id:' \
-    '--contributor-mode[Per-process contributor mode override]:mode:(on off)' \
-    '--disable-request-user-input[Withhold request_user_input from served sessions]' \
-    '--disable-sandbox[Disable shell filesystem and network sandboxing]' \
-    '--sandbox-network[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
-    '--disable-write[Disable non-shell workspace filesystem writes]' \
-    '--disable-shell[Disable workspace shell execution]' \
-    '--trust-workspace[Load each session workspace skills and rules]' \
-    '--listen[Serve a multi-client socket daemon]::socket:' \
-    '--allow-workspace-trust[Allow sessions to choose workspace trust]' \
-    '--enable-attach[Also serve attach clients on a per-host socket]' \
-    '--vacate-on-upgrade[Vacate and drain when executable is replaced]' \
-    '--allow-session-posture[Allow each session to choose its own posture]' \
-    '--join[Serve through the session daemon when one runs]' \
-    '--client-started[Exit when no connection, session, or pending start remains]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
-_muse_mxp_subcommands() {
-  local -a commands
-  commands=(
-    'serve:Serve a local MXP executor'
-  )
-  _describe -t commands 'muse mxp command' commands
-}
-_muse_mxp_serve() {
-  _arguments -S \
-    '--socket[Owner-only socket path]:path:_files' \
-    '--stdio[Use private stdio for spawned operation]' \
-    '--sandbox-profile[Sandbox profile]:profile:(workspace-write workspace-read reviewer)' \
-    '{-h,--help}[Print help]'
-}
+
 _muse_mxp() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_mxp_subcommands' \
-    '*:: :->args' && return
-  case $state in
-    args)
-      case $line[1] in
-        serve)
-          _muse_mxp_serve "$@" ;;
-      esac
-      ;;
-  esac
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_attach() {
   _arguments -S \
-    '--stdio[Bridge stdin and stdout to the session host]:session:' \
-    '{-h,--help}[Print help]' \
-    '1:session-ref:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '--stdio[Bridge over stdio using MSP]' \
+    '1:session:'
 }
+
 _muse_acp() {
   _arguments -S \
-    '{-h,--help}[Print help]' \
-    '--no-session-log[Use memory-only sessions]' \
-    '*{-c,--config}[Set one setting for this host]:KEY=VALUE:' \
-    '--preset[Existing preset for this host]:name:(native-basic miniswe empty ac_orch openai-apply-patch)' \
-    '--provider[Startup provider for this host]:mode:(echo meta local)' \
-    '--model[Model id for non-echo providers]:id:' \
-    '--contributor-mode[Per-process contributor mode override]:mode:(on off)' \
-    '--disable-request-user-input[Withhold request_user_input from served sessions]' \
-    '--disable-sandbox[Disable shell filesystem and network sandboxing]' \
-    '--sandbox-network[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
-    '--disable-write[Disable non-shell workspace filesystem writes]' \
-    '--disable-shell[Disable workspace shell execution]' \
-    '--trust-workspace[Load each session workspace skills and rules]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
-_muse_session_message_subcommands() {
-  local -a commands
-  commands=(
+
+_muse_session_message_list() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]'
+}
+
+_muse_session_message_send() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]'
+}
+
+_muse_session_message() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a subcommands
+  subcommands=(
     'list:List cross-session messages'
     'send:Send a cross-session message'
   )
-  _describe -t commands 'muse session-message command' commands
-}
-_muse_session_message_list() {
-  _arguments -S \
-    '--json[Emit machine readable output]'
-}
-_muse_session_message_send() {
-  _arguments -S \
-    '--target[Target session UUID or name]:target:' \
-    '--in-reply-to[Reply token]:token:' \
-    '--display-context[Display context JSON]:json:' \
-    '--json[Emit machine readable output]'
-}
-_muse_session_message() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_session_message_subcommands' \
-    '*:: :->args' && return
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "session-message command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        list)
-          _muse_session_message_list "$@" ;;
-        send)
-          _muse_session_message_send "$@" ;;
+        list) _muse_session_message_list ;;
+        send) _muse_session_message_send ;;
       esac
       ;;
   esac
 }
+
 _muse_sessions() {
   _arguments -S \
-    '--json[Print the list as JSON]' \
-    '--watch[Print a new list on each registry change]' \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
-_muse_mcp_subcommands() {
-  local -a commands
-  commands=(
-    'login:Authorize an MCP server with OAuth'
-    'logout:Remove stored OAuth credentials'
-    'list:List MCP servers'
-    'get:Show one MCP server'
-    'add:Add an MCP server'
-    'add-json:Add an MCP server from JSON'
-    'remove:Remove an MCP server'
-  )
-  _describe -t commands 'muse mcp command' commands
-}
+
 _muse_mcp_login() {
   _arguments -S \
-    '--oauth-client-id[Use this public client ID]:id:' \
-    '*--scope[Request this scope]:scope:' \
-    '--headless[Print the URL and paste the final redirect URL]' \
-    '--callback-port[Loopback callback port]:port:' \
-    '1:server:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:'
 }
+
 _muse_mcp_logout() {
   _arguments -S \
-    '1:server:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:'
 }
+
 _muse_mcp_list() {
   _arguments -S \
-    '--user[List only user-settings entries]' \
-    '--project[List only project entries]' \
-    '--json[Emit the machine readable servers envelope]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_mcp_get() {
   _arguments -S \
-    '--json[Emit machine readable output]' \
-    '1:name:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:'
 }
+
 _muse_mcp_add() {
   _arguments -S \
-    '--url[Add a streamable-HTTP server at this URL]:url:' \
-    '--bearer-token-env-var[Send Authorization Bearer header]:var:' \
-    '*-H[Add a literal HTTP header]:header:' \
-    '*--env-var[Forward this variable by name]:name:' \
-    '*-e[Set a literal variable]:var:' \
-    '--user[Write user settings]' \
-    '--project[Write repository mcp file]' \
-    '1:name:' \
-    '*:command:_command_names -e'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:'
 }
+
 _muse_mcp_add_json() {
   _arguments -S \
-    '--user[Write user settings]' \
-    '--project[Write repository mcp file]' \
-    '1:name:' \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:' \
     '2:json:'
 }
+
 _muse_mcp_remove() {
   _arguments -S \
-    '--user[Remove from user settings]' \
-    '--project[Remove from repository mcp file]' \
-    '1:name:'
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1:server name:'
 }
+
 _muse_mcp() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_mcp_subcommands' \
-    '*:: :->args' && return
-  case $state in
-    args)
-      case $line[1] in
-        login)
-          _muse_mcp_login "$@" ;;
-        logout)
-          _muse_mcp_logout "$@" ;;
-        list)
-          _muse_mcp_list "$@" ;;
-        get)
-          _muse_mcp_get "$@" ;;
-        add)
-          _muse_mcp_add "$@" ;;
-        add-json)
-          _muse_mcp_add_json "$@" ;;
-        remove)
-          _muse_mcp_remove "$@" ;;
-      esac
-      ;;
-  esac
-}
-_muse_auth_subcommands() {
-  local -a commands
-  commands=(
-    'set:Save provider credentials'
+  local -a subcommands
+  subcommands=(
+    'login:Authenticate with an MCP server via OAuth'
+    'logout:Remove stored OAuth credentials for an MCP server'
+    'list:List configured MCP servers'
+    'get:Show details for a configured MCP server'
+    'add:Add an MCP server configuration'
+    'add-json:Add an MCP server configuration from JSON'
+    'remove:Remove a configured MCP server'
   )
-  _describe -t commands 'muse auth command' commands
-}
-_muse_auth_set() {
-  _arguments -S \
-    '--provider[Which provider the credential is for]:provider:(meta)' \
-    '--api-key-stdin[Read the API key from stdin]' \
-    '{-h,--help}[Print help]'
-}
-_muse_auth() {
-  local context state line
-  typeset -A opt_args
-  _arguments -S -C \
-    '1: :_muse_auth_subcommands' \
-    '*:: :->args' && return
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '1: :_describe -t commands "mcp command" subcommands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        set)
-          _muse_auth_set "$@" ;;
+        login) _muse_mcp_login ;;
+        logout) _muse_mcp_logout ;;
+        list) _muse_mcp_list ;;
+        get) _muse_mcp_get ;;
+        add) _muse_mcp_add ;;
+        add-json) _muse_mcp_add_json ;;
+        remove) _muse_mcp_remove ;;
       esac
       ;;
   esac
 }
+
+_muse_auth() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Print help]'
+}
+
 _muse_login() {
   _arguments -S \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_logout() {
   _arguments -S \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_usage() {
   _arguments -S \
-    '--json[Print one JSON object]' \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse_init() {
   _arguments -S \
-    '--dry-run[Show what would be created]' \
-    '--force[Overwrite existing config]' \
-    '{-h,--help}[Print help]'
+    '(-h --help)'{-h,--help}'[Print help]'
 }
+
 _muse() {
-  local context state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
-  _arguments -S -C \
-    '{-h,--help}[Print help]' \
-    '{-V,--version}[Print version]' \
-    '--agents[Supply one ephemeral agent-definition overlay]:json:' \
-    '--provider[Startup provider]:mode:(echo meta local)' \
-    '--preset[Run a built-in preset]:name:(native-basic miniswe empty ac_orch openai-apply-patch)' \
-    '--model[Model id for non-echo providers]:model:' \
-    '--contributor-mode[Per-run contributor mode override]:mode:(on off)' \
-    '*{-c,--config}[Set one setting for this run]:KEY=VALUE:' \
-    '{--reasoning-effort,--effort}[Meta reasoning effort]:effort:(none minimal low medium high xhigh max ultra)' \
-    '--base-url[Override the Meta provider base URL]:url:' \
-    '--image[Attach a local image file to the next submitted prompt]:path:_files' \
-    '--workspace[Register policy gated workspace tools rooted at PATH]:path:_files -/' \
-    '{-w,--worktree}[Session Git worktree]::mode:(off create existing)' \
-    '--worktree-base[Base ref for worktree create]:ref:' \
-    '--worktree-existing[Existing worktree path for worktree existing]:path:_files -/' \
-    '--parallel-tool-calls[Enable Meta API parallel tool calls]' \
-    '--no-parallel-tool-calls[Disable Meta API parallel tool calls]' \
-    '--subagent-worktree-isolation[Compatibility flag for worktree isolation]' \
-    '--approval-mode[Tool approval mode]:mode:(untrusted on-request never)' \
-    '--permission-profile[Select a named permission profile for this session]:id:' \
-    '--approval-judge[LLM approval judge for Prompt-bound calls]:mode:(off on)' \
+
+  _arguments -C -S \
+    '(-h --help)'{-h,--help}'[Print help]' \
+    '(-V --version)'{-V,--version}'[Print version]' \
+    '--agents=[Supply one ephemeral agent-definition overlay]:json:' \
+    '--provider=[Startup provider]:mode:(echo meta local)' \
+    '--preset=[Run a built-in preset]:preset:(native-basic miniswe empty ac_orch openai-apply-patch)' \
+    '--model=[Model id for non-echo providers]:model:' \
+    '--contributor-mode=[Per-run contributor mode override]:mode:(on off)' \
+    '*'{-c+,--config=}'[Set one setting for this run (KEY=VALUE)]:key=value:' \
+    '(--reasoning-effort --effort)'{--reasoning-effort=,--effort=}'[Meta reasoning effort]:effort:(none minimal low medium high xhigh max ultra)' \
+    '--base-url=[Override the Meta provider base URL]:url:' \
+    '--image=[Attach a local image file to the next submitted prompt]:image:_files' \
+    '--workspace=[Register policy-gated workspace tools rooted at PATH]:directory:_files -/' \
+    '(-w --worktree)'{-w+,--worktree=}'[Session Git worktree (bare -w means create)]::mode:(off create existing)' \
+    '--worktree-base=[Base ref for --worktree create]:ref:' \
+    '--worktree-existing=[Existing worktree path for --worktree existing]:directory:_files -/' \
+    '(--no-parallel-tool-calls)--parallel-tool-calls[Enable Meta API parallel tool calls]' \
+    '(--parallel-tool-calls)--no-parallel-tool-calls[Disable Meta API parallel tool calls]' \
+    '--subagent-worktree-isolation[Compatibility flag for subagent worktree isolation]' \
+    '--approval-mode=[Tool approval mode]:mode:(untrusted on-request never)' \
+    '--permission-profile=[Select a named permission profile for this session]:id:' \
+    '--approval-judge=[LLM approval judge for Prompt-bound calls]:mode:(off on)' \
     '--no-session-log[Do not persist session event logs to disk]' \
-    '--echo-delay-ms[Deterministic echo reply delay]:ms:' \
-    '--yolo[Disable approval and sandbox, trust this workspace]' \
+    '--echo-delay-ms=[Deterministic echo reply delay (echo provider only)]:ms:' \
+    '--yolo[Disable approval and sandbox, trust this workspace, enable async questions]' \
     '--disable-request-user-input[Withhold request_user_input for this run]' \
-    '--trust-workspace[Trust this workspace for this run]' \
+    '--trust-workspace[Trust this workspace for this run without saving trust]' \
     '--disable-approval[Disable tool approval prompts for this workspace run]' \
-    '--disable-sandbox[Disable shell filesystem and network sandboxing for this run]' \
-    '--sandbox-network[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
+    '--disable-sandbox[Disable shell filesystem/network sandboxing for this run]' \
+    '--sandbox-network=[Sandbox network mode]:mode:(restricted enabled proxy-only)' \
     '--disable-write[Disable non-shell workspace filesystem writes]' \
     '--disable-shell[Disable workspace shell execution]' \
     '--enable-shell-tool[Use the legacy shell tool instead of the managed platform shell]' \
-    '1: :_muse_subcommands' \
-    '*:: :->args' && return
+    '1: :_muse_commands' \
+    '*:: :->args'
+
   case $state in
     args)
       case $line[1] in
-        resume)
-          _muse_resume "$@" ;;
-        exec)
-          _muse_exec "$@" ;;
-        config)
-          _muse_config "$@" ;;
-        export)
-          _muse_export "$@" ;;
-        trace)
-          _muse_trace "$@" ;;
-        model-profile)
-          _muse_model_profile "$@" ;;
-        skills)
-          _muse_skills "$@" ;;
-        voice)
-          _muse_voice "$@" ;;
-        plugins)
-          _muse_plugins "$@" ;;
-        sandbox)
-          _muse_sandbox "$@" ;;
-        schema)
-          _muse_schema "$@" ;;
-        serve)
-          _muse_serve "$@" ;;
-        mxp)
-          _muse_mxp "$@" ;;
-        attach)
-          _muse_attach "$@" ;;
-        acp)
-          _muse_acp "$@" ;;
-        session-message)
-          _muse_session_message "$@" ;;
-        sessions)
-          _muse_sessions "$@" ;;
-        mcp)
-          _muse_mcp "$@" ;;
-        auth)
-          _muse_auth "$@" ;;
-        login)
-          _muse_login "$@" ;;
-        logout)
-          _muse_logout "$@" ;;
-        usage)
-          _muse_usage "$@" ;;
-        init)
-          _muse_init "$@" ;;
+        resume) _muse_resume ;;
+        exec) _muse_exec ;;
+        config) _muse_config ;;
+        export) _muse_export ;;
+        trace) _muse_trace ;;
+        model-profile) _muse_model_profile ;;
+        skills) _muse_skills ;;
+        voice) _muse_voice ;;
+        plugins) _muse_plugins ;;
+        sandbox) _muse_sandbox ;;
+        schema) _muse_schema ;;
+        serve) _muse_serve ;;
+        mxp) _muse_mxp ;;
+        attach) _muse_attach ;;
+        acp) _muse_acp ;;
+        session-message) _muse_session_message ;;
+        sessions) _muse_sessions ;;
+        mcp) _muse_mcp ;;
+        auth) _muse_auth ;;
+        login) _muse_login ;;
+        logout) _muse_logout ;;
+        usage) _muse_usage ;;
+        init) _muse_init ;;
       esac
       ;;
   esac
 }
+
 _muse "$@"
 

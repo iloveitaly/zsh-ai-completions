@@ -1,149 +1,157 @@
 #compdef railpack
 
-function _railpack {
-  local -a args
-  local context state line
-
-  args=(
-    '--verbose[Enable verbose logging]'
-    '(-h --help)'{-h,--help}'[show help]'
-    '(-v --version)'{-v,--version}'[print the version]'
-  )
+_railpack() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
 
   _arguments -C -S \
-    "${args[@]}" \
+    '--verbose[Enable verbose logging]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '(-v --version)'{-v,--version}'[Print the version]' \
     '1: :_railpack_commands' \
     '*:: :->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (build|b)
+  case "$state" in
+    args)
+      case "$line[1]" in
+        build|b)
           _railpack_build
           ;;
-        (prepare|p)
-          # 'p' is listed as alias for both prepare and plan in help, checking context or defaulting to prepare
+        prepare|p)
           _railpack_prepare
           ;;
-        (info|i)
+        info|i)
           _railpack_info
           ;;
-        (plan)
+        plan)
           _railpack_plan
           ;;
-        (schema)
+        schema)
           _railpack_schema
           ;;
-        (frontend)
+        frontend)
           _railpack_frontend
           ;;
-        (help|h)
+        help|h)
           _railpack_help
           ;;
-        (*)
-          # If 'p' is ambiguous and the user typed 'plan', we handle it.
-          # If the user typed 'p', we defaulted to prepare above, but let's check if we can distinguish.
-          # We can't easily without more info, so standard fallback.
+        completion)
+          _railpack_completion
           ;;
       esac
       ;;
   esac
 }
 
-function _railpack_commands {
+_railpack_commands() {
   local -a commands
   commands=(
-    "build:build an image with BuildKit"
-    "b:alias for build"
-    "prepare:prepares all the files necessary for a platform"
-    "info:get as much information as possible about an app"
-    "i:alias for info"
-    "plan:generate a build plan for a directory"
-    "p:alias for prepare or plan"
-    "schema:outputs the JSON schema for the Railpack config"
-    "frontend:Start the BuildKit GRPC frontend server"
-    "help:Shows a list of commands or help for one command"
-    "h:alias for help"
+    'build:Build an image with BuildKit'
+    'prepare:Prepare all the files necessary for a platform to build an app with the BuildKit frontend'
+    'info:Get as much information as possible about an app'
+    'plan:Generate a build plan for a directory'
+    'schema:Output the JSON schema for the Railpack config'
+    'frontend:Start the BuildKit GRPC frontend server'
+    'help:Show a list of commands or help for one command'
+    'completion:Output shell completion script for bash, zsh, fish, or Powershell'
   )
   _describe -t commands 'railpack command' commands
 }
 
-function _railpack_build {
+_railpack_build() {
   _arguments -S \
-    '--name=[name of the image to build]:image name' \
-    '--output=[output the final filesystem to a local directory]:directory:_files -/' \
-    '--platform=[platform to build for (e.g. linux/amd64, linux/arm64)]:platform' \
-    '--progress=[buildkit progress output mode]:mode:(auto plain tty)' \
+    '--name=[Name of the image to build]:image name:' \
+    '--output=[Output the final filesystem to a local directory]:directory:_files -/' \
+    '--platform=[Platform to build for (e.g. linux/amd64, linux/arm64)]:platform:(linux/amd64 linux/arm64)' \
+    '--progress=[BuildKit progress output mode (default: auto)]:mode:(auto plain tty)' \
     '--show-plan[Show the build plan before building]' \
-    '--cache-key=[Unique id to prefix to cache keys]:key' \
-    '*'{-e,--env}'=[environment variables to set]:env variable' \
-    '*--previous=[versions of packages used for previous builds]:previous package' \
-    '--build-cmd=[build command to use]:command' \
-    '--start-cmd=[start command to use]:command' \
-    '--config-file=[relative path to railpack config file]:config file:_files' \
-    '--error-missing-start[error if no start command is found]' \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '1:directory:_files -/'
-}
-
-function _railpack_prepare {
-  _arguments -S \
-    '--plan-out=[output file for the JSON serialized build plan]:file:_files' \
-    '--info-out=[output file for the JSON serialized build result info]:file:_files' \
-    '--show-plan[dump the build plan to stdout]' \
-    '--hide-pretty-plan[hide the pretty-printed build result output]' \
-    '*'{-e,--env}'=[environment variables to set]:env variable' \
-    '*--previous=[versions of packages used for previous builds]:previous package' \
-    '--build-cmd=[build command to use]:command' \
-    '--start-cmd=[start command to use]:command' \
-    '--config-file=[relative path to railpack config file]:config file:_files' \
-    '--error-missing-start[error if no start command is found]' \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '1:directory:_files -/'
-}
-
-function _railpack_info {
-  _arguments -S \
-    '--format=[output format]:format:(pretty json)' \
-    '--out=[output file name]:file:_files' \
-    '*'{-e,--env}'=[environment variables to set]:env variable' \
-    '*--previous=[versions of packages used for previous builds]:previous package' \
-    '--build-cmd=[build command to use]:command' \
-    '--start-cmd=[start command to use]:command' \
-    '--config-file=[relative path to railpack config file]:config file:_files' \
-    '--error-missing-start[error if no start command is found]' \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '1:directory:_files -/'
-}
-
-function _railpack_plan {
-  _arguments -S \
-    '(-o --out)'{-o,--out}'=[output file name]:file:_files' \
-    '*'{-e,--env}'=[environment variables to set]:env variable' \
-    '*--previous=[versions of packages used for previous builds]:previous package' \
-    '--build-cmd=[build command to use]:command' \
-    '--start-cmd=[start command to use]:command' \
-    '--config-file=[relative path to railpack config file]:config file:_files' \
-    '--error-missing-start[error if no start command is found]' \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '1:directory:_files -/'
-}
-
-function _railpack_schema {
-  _arguments -S \
-    '(-h --help)'{-h,--help}'[show help]'
-}
-
-function _railpack_frontend {
-  _arguments -S \
+    '--cache-key=[Unique id to prefix to cache keys]:cache key:' \
+    '*--cache-from=[External cache sources]:cache source:' \
+    '*--cache-to=[Cache export destinations]:cache destination:' \
+    '--no-cache[Do not use cache when building]' \
+    '*'{-e+,--env=}'[Environment variables to set]:env var:' \
+    '*--previous=[Versions of packages used for previous builds (e.g. package@version)]:package@version:' \
+    '--build-cmd=[Build command to use]:command:' \
+    '--start-cmd=[Start command to use]:command:' \
+    '--config-file=[Relative path to railpack config file (default: railpack.json)]:config file:_files' \
+    '--error-missing-start[Error if no start command is found]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
     '--verbose[Enable verbose logging]' \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '*:: :->args'
+    '1:directory:_files -/'
 }
 
-function _railpack_help {
+_railpack_prepare() {
   _arguments -S \
-    '1: :_railpack_commands'
+    '--plan-out=[Output file for the JSON serialized build plan]:file:_files' \
+    '--info-out=[Output file for the JSON serialized build result info]:file:_files' \
+    '--show-plan[Dump the build plan to stdout]' \
+    '--hide-pretty-plan[Hide the pretty-printed build result output]' \
+    '*'{-e+,--env=}'[Environment variables to set]:env var:' \
+    '*--previous=[Versions of packages used for previous builds (e.g. package@version)]:package@version:' \
+    '--build-cmd=[Build command to use]:command:' \
+    '--start-cmd=[Start command to use]:command:' \
+    '--config-file=[Relative path to railpack config file (default: railpack.json)]:config file:_files' \
+    '--error-missing-start[Error if no start command is found]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]' \
+    '1:directory:_files -/'
+}
+
+_railpack_info() {
+  _arguments -S \
+    '--format=[Output format (default: pretty)]:format:(pretty json)' \
+    '--out=[Output file name]:file:_files' \
+    '--show-plan[Show the generated build plan]' \
+    '*'{-e+,--env=}'[Environment variables to set]:env var:' \
+    '*--previous=[Versions of packages used for previous builds (e.g. package@version)]:package@version:' \
+    '--build-cmd=[Build command to use]:command:' \
+    '--start-cmd=[Start command to use]:command:' \
+    '--config-file=[Relative path to railpack config file (default: railpack.json)]:config file:_files' \
+    '--error-missing-start[Error if no start command is found]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]' \
+    '1:directory:_files -/'
+}
+
+_railpack_plan() {
+  _arguments -S \
+    '(-o --out)'{-o+,--out=}'[Output file name]:file:_files' \
+    '*'{-e+,--env=}'[Environment variables to set]:env var:' \
+    '*--previous=[Versions of packages used for previous builds (e.g. package@version)]:package@version:' \
+    '--build-cmd=[Build command to use]:command:' \
+    '--start-cmd=[Start command to use]:command:' \
+    '--config-file=[Relative path to railpack config file (default: railpack.json)]:config file:_files' \
+    '--error-missing-start[Error if no start command is found]' \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]' \
+    '1:directory:_files -/'
+}
+
+_railpack_schema() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]'
+}
+
+_railpack_frontend() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]'
+}
+
+_railpack_help() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]' \
+    '1:command:_railpack_commands'
+}
+
+_railpack_completion() {
+  _arguments -S \
+    '(-h --help)'{-h,--help}'[Show help]' \
+    '--verbose[Enable verbose logging]' \
+    '1:shell:(bash zsh fish powershell)'
 }
 
 _railpack "$@"
+

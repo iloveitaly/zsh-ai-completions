@@ -5,7 +5,7 @@ import json
 import logging
 import os
 
-from llm import call_llm_json
+from llm import DEFAULT_AGY_EXPLORE_MODEL, call_llm_json
 
 # Set up logging
 logging.basicConfig(
@@ -63,6 +63,8 @@ def run_help_command(command):
             start_new_session=True,
         )
         output = result.stdout + result.stderr if result.stderr else result.stdout
+        if output:
+            output = output.replace("\x00", "")
         logging.debug(f"Command output: {output}")
         if not output:
             logging.warning(f"No output from command: {' '.join(command)}")
@@ -87,6 +89,8 @@ def run_help_command(command):
     except subprocess.CalledProcessError as e:
         logging.error(f"Error running command {' '.join(command)}: {e}")
         output = e.stdout + e.stderr if e.stderr else e.stdout
+        if output:
+            output = output.replace("\x00", "")
         if not output:
             logging.warning(f"No output from failed command: {' '.join(command)}")
             return None
@@ -113,8 +117,10 @@ ERROR_MARKERS = (
     "failed to execute",
     "error:",
     "unknown subcommand",
+    "unrecognized subcommand",
     "unexpected arguments",
     "could not open tty",
+    "mise error",
 )
 
 
@@ -128,29 +134,39 @@ def looks_like_help(output):
     return any(marker in lower for marker in HELP_MARKERS)
 
 
-def help_command_candidates(program, args):
+def help_command_candidates(program, args, *, prefix_help_only=False):
     """Yield help invocations to try, from safest to riskiest.
 
     Prefer ``--help`` / ``-h`` first: many CLIs treat a trailing ``help`` token
     as a positional argument and run the real command (e.g. ``agy install help``
-    actually runs the installer). Colon-form ``ns:help`` is last because some
-    tools (e.g. agy) treat unknown tokens as interactive session input.
+    actually runs the installer). When ``prefix_help_only`` is set (because the
+    root command used ``<program> help``), only probe ``<program> help ...``
+    for subcommands so stateful subcommands (e.g. launchctl) are never executed.
     """
+    if not args:
+        yield [program, "--help"]
+        yield [program, "-h"]
+        yield [program, "help"]
+        return
+    if prefix_help_only:
+        yield [program, "help"] + args
+        return
     yield [program] + args + ["--help"]
     yield [program] + args + ["-h"]
+    yield [program, "help"] + args
     yield [program] + args + ["help"]
     if len(args) == 1:
         # Some CLIs expose namespace help via `<namespace>:help` instead of flags.
         yield [program, f"{args[0]}:help"]
 
 
-def get_help_output(program, args):
+def get_help_output(program, args, *, prefix_help_only=False):
     """Return (help_output, command) using the first strategy that looks like help."""
     command = None
     fallback_output = None
     fallback_command = None
 
-    for command in help_command_candidates(program, args):
+    for command in help_command_candidates(program, args, prefix_help_only=prefix_help_only):
         output = run_help_command(command)
         if not output:
             continue
@@ -203,17 +219,19 @@ def normalize_subcommands(subcommands):
     return cleaned
 
 
-def get_subcommands(program, args):
-    help_output, command = get_help_output(program, args)
-
+def get_subcommands(program, args, help_output, *, prefix_help_only=False, depth=0):
     if help_output is None:
-        logging.warning(f"No help output for command: {' '.join(command or [program] + args)}")
+        logging.warning(f"No help output for command: {' '.join([program] + args)}")
         return []
 
     if not looks_like_help(help_output):
         logging.info(
             "Help output does not look like help text; not asking LLM for subcommands"
         )
+        return []
+
+    if prefix_help_only and depth >= 1 and len(help_output.strip().splitlines()) <= 5:
+        logging.info("Prefix-help leaf usage is short; skipping nested LLM subcommand extraction")
         return []
 
     if not should_recurse_into_subcommands(help_output):
@@ -240,8 +258,14 @@ Return an empty list if there are no subcommands.
     }
 
     logging.info("Sending help output to LLM for analysis")
+    explore_model = (os.environ.get("ZSH_AI_EXPLORE_MODEL") or DEFAULT_AGY_EXPLORE_MODEL).strip() or DEFAULT_AGY_EXPLORE_MODEL
     try:
-        subcommand_data = call_llm_json(llm_prompt, schema, context=help_output)
+        subcommand_data = call_llm_json(
+            llm_prompt,
+            schema,
+            context=help_output,
+            model=explore_model,
+        )
         logging.debug(f"LLM output: {subcommand_data}")
         subcommands = normalize_subcommands(subcommand_data.get("subcommands", []))
         logging.info(f"Found subcommands: {subcommands}")
@@ -251,7 +275,7 @@ Return an empty list if there are no subcommands.
         return []
 
 
-def explore_command(program, args=None, depth=0):
+def explore_command(program, args=None, depth=0, *, prefix_help_only=False):
     if args is None:
         args = []
 
@@ -260,11 +284,16 @@ def explore_command(program, args=None, depth=0):
         return ""
 
     logging.info(f"Exploring command: {program} {' '.join(args)} (depth={depth})")
-    help_output, command = get_help_output(program, args)
+    help_output, command = get_help_output(
+        program, args, prefix_help_only=prefix_help_only
+    )
 
     if help_output is None:
         logging.warning(f"No help output for command: {' '.join(command or [program] + args)}")
         return ""
+
+    if not args and command == [program, "help"]:
+        prefix_help_only = True
 
     markdown = f"{'#' * (depth + 2)} {' '.join([program] + args)}\n\n"
     markdown += "```\n" + help_output.strip() + "\n```\n\n"
@@ -279,10 +308,21 @@ def explore_command(program, args=None, depth=0):
         logging.info(f"Not recursing further (at max depth {MAX_DEPTH})")
         return markdown
 
-    subcommands = get_subcommands(program, args)
+    subcommands = get_subcommands(
+        program,
+        args,
+        help_output,
+        prefix_help_only=prefix_help_only,
+        depth=depth,
+    )
 
     for subcommand in subcommands:
-        markdown += explore_command(program, args + [subcommand], depth + 1)
+        markdown += explore_command(
+            program,
+            args + [subcommand],
+            depth + 1,
+            prefix_help_only=prefix_help_only,
+        )
 
     return markdown
 

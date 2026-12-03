@@ -1,7 +1,7 @@
 set shell := ["zsh", "-cu"]
 set script-interpreter := ["zsh", "-eu"]
 
-programs_without_subcommands := "sops ncdu tre vitest eslint fastmod ipython fzf zq pytest q lnav act localias markdown-extract micro difft"
+programs_without_subcommands := "sops ncdu tre vitest eslint fastmod ipython fzf zq pytest q lnav act localias markdown-extract micro difft uv-development-toggle"
 programs_with_subcommands := "flowctl nixpacks uv launchctl aiautocommit alembic security foreman mcpm gemini railpack agy hunk muse"
 # some programs don't have helpful --help output, so we use manpages instead
 programs_with_manpages := "entr"
@@ -33,11 +33,23 @@ completion program:
         if [ ! -s "tmp/${program}.help" ]; then
             python explore_program.py "$program" > "tmp/${program}.help"
         fi
+        if [ ! -s "tmp/${program}.help" ]; then
+            echo >&2 "Warning: Failed to capture help for $program. Skipping."
+            rm -f "tmp/${program}.help"
+            exit 0
+        fi
         python generate_completion.py "$program" "tmp/${program}.help" > "completions/_${program}"
     elif echo "{{programs_with_manpages}}" | grep -q "\b${program}\b"; then
-        man "$program" | python generate_completion.py "$program" > "completions/_${program}"
+        man "$program" | col -bx > "tmp/${program}.help"
+        python generate_completion.py "$program" "tmp/${program}.help" > "completions/_${program}"
     else
-        "$program" --help 2>&1 | python generate_completion.py "$program" > "completions/_${program}"
+        "$program" --help > "tmp/${program}.help" 2>&1 || true
+        if [ ! -s "tmp/${program}.help" ] || grep -q "^mise ERROR" "tmp/${program}.help"; then
+            echo >&2 "Warning: $program --help failed or shim is inactive. Skipping."
+            rm -f "tmp/${program}.help"
+            exit 0
+        fi
+        python generate_completion.py "$program" "tmp/${program}.help" > "completions/_${program}"
     fi
 
     if [ ! -s "completions/_${program}" ]; then

@@ -1,14 +1,46 @@
 #compdef entr
 
-_arguments -S \
-  '-a[Respond to all events which occur while the utility is running]' \
-  '*-c[Clear the screen before invoking the utility]' \
-  '*-d[Track the directories of regular files provided as input]' \
-  '-n[Run in non-interactive mode]' \
-  '-p[Postpone the first execution of the utility]' \
-  '-r[Reload a persistent child process]' \
-  '-s[Evaluate the first argument using the interpreter specified by SHELL]' \
-  '*-x[Format custom exit status messages using a persistent awk process]' \
-  '-z[Exit after the utility completes]' \
-  '1: :_command_names -e' \
-  '*:: :_normal'
+_entr_command() {
+  if (( $+opt_args[-s] )); then
+    if (( CURRENT == 1 )); then
+      _cmdstring
+    else
+      _files
+    fi
+  else
+    if (( CURRENT == 1 )); then
+      _command_names -e
+    else
+      _normal
+    fi
+  fi
+}
+
+_entr() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -C -S -A "-*" \
+    '-a[Respond to all events while utility is running]' \
+    '*-c[Clear screen before invoking utility (specify twice to erase scrollback buffer)]' \
+    '*-d[Track parent directory of input files (specify twice to include dot-files)]' \
+    '-n[Run in non-interactive mode without reading from TTY]' \
+    '-p[Postpone first execution of utility until a file is modified]' \
+    '-r[Reload a persistent child process]' \
+    '-s[Evaluate first argument using interpreter in SHELL]' \
+    '*-x[Format custom exit status messages using awk (specify twice to enable shell commands and redirection)]' \
+    '-z[Exit after utility completes]' \
+    '*::command:->command' && ret=0
+
+  case "$state" in
+    command)
+      _entr_command && ret=0
+      ;;
+  esac
+
+  return ret
+}
+
+_entr "$@"
+

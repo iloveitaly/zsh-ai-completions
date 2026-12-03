@@ -1,1 +1,622 @@
+#compdef launchctl
+
+_launchctl_subcommands() {
+  local -a subcommands
+  subcommands=(
+    'bootstrap:Bootstrap a domain or a service into a domain'
+    'bootout:Tear down a domain or remove a service from a domain'
+    'enable:Enable an existing service'
+    'disable:Disable an existing service'
+    'kickstart:Force an existing service to start'
+    'attach:Attach the system debugger to a service'
+    'debug:Configure the next invocation of a service for debugging'
+    'kill:Send a signal to the service instance'
+    'blame:Print the reason a service is running'
+    'print:Print a description of a domain or service'
+    'print-cache:Print information about the service cache'
+    'print-disabled:Print which services are disabled'
+    'print-token:Print service identifier given an xpc event token'
+    'plist:Print a property list embedded in a binary'
+    'procinfo:Print port information about a process'
+    'hostinfo:Print port information about the host'
+    'resolveport:Resolve a port name from a process to an endpoint in launchd'
+    'limit:Read or modify launchd resource limits'
+    'examine:Run the specified analysis tool against launchd in a non-reentrant manner'
+    'config:Modify persistent configuration parameters for launchd domains'
+    'dumpstate:Dump launchd state to stdout'
+    'dump-xsc:Dump launchd XPC string caches to stdout'
+    'dumpjpcategory:Dump the jetsam properties category for all services'
+    'reboot:Initiate a system reboot of the specified type'
+    'bootshell:Bring the system up from single-user mode with a console shell'
+    'load:Bootstrap a service or directory of services (legacy)'
+    'unload:Unload a service or directory of services (legacy)'
+    'remove:Unload the specified service name'
+    'list:List information about services'
+    'start:Start the specified service'
+    'stop:Stop the specified service if it is running'
+    'setenv:Set environment variables for all services within the domain'
+    'unsetenv:Unset environment variables for all services within the domain'
+    'getenv:Get the value of an environment variable from within launchd'
+    'bsexec:Execute a program in another process bootstrap context'
+    'asuser:Execute a program in the bootstrap context of a given user'
+    'reload-atf:Reload the active trial factors'
+    'submit:Submit a basic job from the command line'
+    'managerpid:Print the PID of the launchd controlling the session'
+    'manageruid:Print the UID of the current launchd session'
+    'managername:Print the name of the current launchd session'
+    'error:Print a description of an error'
+    'variant:Print the launchd variant'
+    'version:Print the launchd version'
+    'help:Print the usage for a given subcommand'
+  )
+  _describe -t subcommands 'launchctl subcommand' subcommands
+}
+
+_launchctl_services() {
+  local -a lines services
+  local line label tab=$'\t'
+  lines=(${(f)"$(_call_program services launchctl list 2>/dev/null)"})
+  for line in "${lines[@]:1}"; do
+    label="${line##*${tab}}"
+    [[ -n "$label" ]] && services+=("$label")
+  done
+  if (( ${#services} )); then
+    _describe -t services 'service' services
+  else
+    _message -e services 'service name'
+  fi
+}
+
+_launchctl_uids() {
+  local -a uids
+  local name uid
+  uids=("${UID}:${USER:-current user}")
+  if [[ -r /etc/passwd ]]; then
+    while IFS=: read -r name _ uid _; do
+      [[ "$name" == \#* || -z "$uid" || "$uid" == "$UID" ]] && continue
+      uids+=("${uid}:${name}")
+    done < /etc/passwd
+  fi
+  _describe -t uids 'user ID' uids "$@"
+}
+
+_launchctl_domain_targets() {
+  local -a complete_domains prefix_domains
+  local ret=1
+  if [[ "$PREFIX" == (user|gui)/* ]]; then
+    compset -P '*/'
+    _launchctl_uids
+    return
+  elif [[ "$PREFIX" == pid/* ]]; then
+    compset -P '*/'
+    _pids
+    return
+  elif [[ "$PREFIX" == session/* ]]; then
+    compset -P '*/'
+    _message -e asid 'audit session ID'
+    return
+  fi
+  complete_domains=(
+    'system:System-wide domain'
+    "user/${UID}:Current user domain"
+    "gui/${UID}:Current GUI domain"
+  )
+  prefix_domains=(
+    'user/:User domain (user/<uid>)'
+    'gui/:GUI domain (gui/<uid>)'
+    'session/:Session domain (session/<asid>)'
+    'pid/:Process domain (pid/<pid>)'
+  )
+  _describe -t domain-targets 'domain target' complete_domains && ret=0
+  _describe -t domain-prefixes 'domain prefix' prefix_domains -S '' && ret=0
+  return ret
+}
+
+_launchctl_service_targets() {
+  local -a prefix_domains
+  if [[ "$PREFIX" == system/* || "$PREFIX" == (user|gui|session|pid)/*/* ]]; then
+    compset -P '*/'
+    _launchctl_services
+    return
+  elif [[ "$PREFIX" == (user|gui)/* ]]; then
+    compset -P '*/'
+    _launchctl_uids -S '/'
+    return
+  elif [[ "$PREFIX" == pid/* ]]; then
+    compset -P '*/'
+    _pids -S '/'
+    return
+  elif [[ "$PREFIX" == session/* ]]; then
+    compset -P '*/'
+    _message -e asid 'audit session ID'
+    return
+  fi
+  prefix_domains=(
+    'system/:System-wide domain service'
+    "user/${UID}/:Current user domain service"
+    "gui/${UID}/:Current GUI domain service"
+    'user/:User domain service (user/<uid>/<service>)'
+    'gui/:GUI domain service (gui/<uid>/<service>)'
+    'session/:Session domain service (session/<asid>/<service>)'
+    'pid/:Process domain service (pid/<pid>/<service>)'
+  )
+  _describe -t service-targets 'service target' prefix_domains -S ''
+}
+
+_launchctl_targets() {
+  local -a complete_domains prefix_domains
+  local ret=1
+  if [[ "$PREFIX" == system/* || "$PREFIX" == (user|gui|session|pid)/*/* ]]; then
+    compset -P '*/'
+    _launchctl_services
+    return
+  elif [[ "$PREFIX" == (user|gui)/* ]]; then
+    compset -P '*/'
+    _launchctl_uids
+    return
+  elif [[ "$PREFIX" == pid/* ]]; then
+    compset -P '*/'
+    _pids
+    return
+  elif [[ "$PREFIX" == session/* ]]; then
+    compset -P '*/'
+    _message -e asid 'audit session ID'
+    return
+  fi
+  complete_domains=(
+    'system:System-wide domain'
+    "user/${UID}:Current user domain"
+    "gui/${UID}:Current GUI domain"
+  )
+  prefix_domains=(
+    'system/:System-wide domain service'
+    "user/${UID}/:Current user domain service"
+    "gui/${UID}/:Current GUI domain service"
+    'user/:User domain or service'
+    'gui/:GUI domain or service'
+    'session/:Session domain or service'
+    'pid/:Process domain or service'
+  )
+  _describe -t domain-targets 'domain target' complete_domains && ret=0
+  _describe -t service-targets 'service target' prefix_domains -S '' && ret=0
+  return ret
+}
+
+_launchctl_pid_or_service_target() {
+  _alternative \
+    'pids:process ID:_pids' \
+    'service-targets:service target:_launchctl_service_targets'
+}
+
+_launchctl_env_assignment() {
+  if compset -P '*='; then
+    _files
+  else
+    _parameters -g '*export*' -S '='
+  fi
+}
+
+_launchctl_examine_args() {
+  local ret=1
+  local -a placeholders
+  placeholders=('@PID:Placeholder for launchd PID')
+  _describe -t placeholder 'placeholder' placeholders && ret=0
+  _files && ret=0
+  return ret
+}
+
+_launchctl_load_domains() {
+  local -a domains
+  domains=(
+    'system:Search /System/Library for daemons or agents'
+    'local:Search /Library for daemons or agents'
+    'network:Search /Network (no longer valid)'
+    'user:Search user home directory for agents only'
+  )
+  _describe -t domains 'domain' domains
+}
+
+_launchctl_reboot_types() {
+  local -a types
+  types=(
+    'system:Begin a reboot of the system'
+    'halt:Halt the system'
+    'userspace:Tear down userspace and re-exec launchd'
+    'logout:Log out of the current session'
+    'apps:Restart applications'
+  )
+  _describe -t reboot-types 'reboot type' types
+}
+
+_launchctl_config_domains() {
+  local -a domains
+  domains=(
+    'system:Modify configuration for the system domain'
+    'user:Modify configuration for all user domains'
+  )
+  _describe -t config-domains 'domain' domains
+}
+
+_launchctl_config_params() {
+  local -a params
+  params=(
+    'umask:Modify the umask applied to services launched in the domain'
+    'path:Modify the PATH environment variable set on each service in the domain'
+  )
+  _describe -t config-params 'parameter' params
+}
+
+_launchctl_error_domains() {
+  local -a domains
+  domains=(
+    'posix:POSIX error domain'
+    'mach:Mach error domain'
+    'bootstrap:Bootstrap error domain'
+  )
+  _describe -t error-domains 'error domain' domains
+}
+
+_launchctl_bootstrap() {
+  _arguments -S \
+    '1:domain target:_launchctl_domain_targets' \
+    '*:service path:_files'
+}
+
+_launchctl_bootout() {
+  _arguments -S \
+    '--wait[Wait for bootout to complete before returning]' \
+    '1:domain or service target:_launchctl_targets' \
+    '*:service path:_files'
+}
+
+_launchctl_enable() {
+  _arguments -S \
+    '1:service target:_launchctl_service_targets'
+}
+
+_launchctl_disable() {
+  _arguments -S \
+    '1:service target:_launchctl_service_targets'
+}
+
+_launchctl_kickstart() {
+  _arguments -S \
+    '-k[Terminate the service if it is already running]' \
+    '-p[Print the PID of the service that was started]' \
+    '-s[Start the service suspended so that a debugger may attach]' \
+    '1:service target:_launchctl_service_targets'
+}
+
+_launchctl_attach() {
+  _arguments -S \
+    '-k[Terminate the service if it is already running]' \
+    '-s[Force the service to start if it is not already running]' \
+    '-x[Attach to execution trampoline for the service (implies -k)]' \
+    '1:service target:_launchctl_service_targets'
+}
+
+_launchctl_debug() {
+  _arguments -S \
+    '--program=[Use a different binary for the service executable]:program path:_files' \
+    '--start-suspended[Start the process suspended]' \
+    '--guard-malloc[Enable libgmalloc for the service]' \
+    '--malloc-stack-logging[Enable malloc stack logging]' \
+    '--malloc-nano-allocator[Enable the malloc nano allocator]' \
+    '--debug-libraries[Set DYLD_IMAGE_SUFFIX to _debug]' \
+    '--NSZombie[Enable NSZombie]' \
+    '--32[Run the service in 32-bit mode]' \
+    '--stdin=[Use file at path as service stdin or current terminal]::path:_files' \
+    '--stdout=[Use file at path as service stdout or current terminal]::path:_files' \
+    '--stderr=[Use file at path as service stderr or current terminal]::path:_files' \
+    '--environment=[Set environment variables on the service]:variable:_launchctl_env_assignment' \
+    '1:service target:_launchctl_service_targets' \
+    '*:argument:_default'
+}
+
+_launchctl_kill() {
+  _arguments -S \
+    '1:signal:_signals' \
+    '2:service target:_launchctl_service_targets'
+}
+
+_launchctl_blame() {
+  _arguments -S \
+    '1:PID or service target:_launchctl_pid_or_service_target'
+}
+
+_launchctl_print() {
+  _arguments -S \
+    '1:domain or service target:_launchctl_targets'
+}
+
+_launchctl_print_cache() {
+  _arguments -S
+}
+
+_launchctl_print_disabled() {
+  _arguments -S \
+    '1:domain specifier:_launchctl_domain_targets'
+}
+
+_launchctl_print_token() {
+  _arguments -S \
+    '1:XPC event token:'
+}
+
+_launchctl_plist() {
+  _arguments -S \
+    '1:segment,section or binary path:_files' \
+    '2::binary path:_files'
+}
+
+_launchctl_procinfo() {
+  _arguments -S \
+    '1:process ID:_pids'
+}
+
+_launchctl_hostinfo() {
+  _arguments -S
+}
+
+_launchctl_resolveport() {
+  _arguments -S \
+    '1:owner PID:_pids' \
+    '2:port name:'
+}
+
+_launchctl_limit() {
+  _arguments -S \
+    '1::limit name:(cpu filesize data stack core rss memlock maxproc maxfiles)' \
+    '2::soft or both limits:(unlimited)' \
+    '3::hard limit:(unlimited)'
+}
+
+_launchctl_examine() {
+  _arguments -S \
+    '1::analysis tool:_command_names -e' \
+    '*::tool argument:_launchctl_examine_args'
+}
+
+_launchctl_config() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '1:domain:_launchctl_config_domains' \
+    '2:parameter:_launchctl_config_params' \
+    '3:value:->value'
+
+  case "$state" in
+    value)
+      case "${line[2]}" in
+        umask)
+          _message -e umask 'octal umask integer (e.g. 0022)'
+          ;;
+        path)
+          _message -e path 'PATH string'
+          ;;
+        *)
+          _message -e value 'configuration value'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_launchctl_dumpstate() {
+  _arguments -S
+}
+
+_launchctl_dump_xsc() {
+  _arguments -S \
+    '1::cache name:'
+}
+
+_launchctl_dumpjpcategory() {
+  _arguments -S
+}
+
+_launchctl_reboot() {
+  _arguments -S \
+    '-s[Reboot into single-user mode]' \
+    '1::reboot type:_launchctl_reboot_types'
+}
+
+_launchctl_bootshell() {
+  _arguments -S \
+    '1::action:(continue)'
+}
+
+_launchctl_load() {
+  _arguments -S \
+    '-w[Enable the service if it is disabled]' \
+    '-F[Forcibly load the service ignoring disabled state]' \
+    '-S+[Load agents for the specified session]:session:(Aqua Background LoginWindow StandardIO System)' \
+    '-D+[Load launchd.plist files from the specified domain]:domain:_launchctl_load_domains' \
+    '*:service path:_files'
+}
+
+_launchctl_unload() {
+  _arguments -S \
+    '-w[Disable the service for future load operations]' \
+    '-S+[Only unload services associated with the specified session]:session:(Aqua Background LoginWindow StandardIO System)' \
+    '-D+[Unload launchd.plist files from the specified domain]:domain:_launchctl_load_domains' \
+    '*:service path:_files'
+}
+
+_launchctl_remove() {
+  _arguments -S \
+    '1:service name:_launchctl_services'
+}
+
+_launchctl_list() {
+  _arguments -S \
+    '1::service name:_launchctl_services'
+}
+
+_launchctl_start() {
+  _arguments -S \
+    '1:service name:_launchctl_services'
+}
+
+_launchctl_stop() {
+  _arguments -S \
+    '1:service name:_launchctl_services'
+}
+
+_launchctl_setenv() {
+  local context state state_descr line
+  typeset -A opt_args
+
+  _arguments -S \
+    '*:key value pair:->pair'
+
+  case "$state" in
+    pair)
+      if (( ${#line} % 2 == 1 )); then
+        _parameters -g '*export*'
+      else
+        _message -e value 'environment variable value'
+      fi
+      ;;
+  esac
+}
+
+_launchctl_unsetenv() {
+  _arguments -S \
+    '*:environment variable:_parameters -g "*export*"'
+}
+
+_launchctl_getenv() {
+  _arguments -S \
+    '1:environment variable:_parameters -g "*export*"'
+}
+
+_launchctl_bsexec() {
+  _arguments -S \
+    '1:process ID:_pids' \
+    '2:program:_command_names -e' \
+    '*::argument:_normal'
+}
+
+_launchctl_asuser() {
+  _arguments -S \
+    '1:user ID:_launchctl_uids' \
+    '2:program:_command_names -e' \
+    '*::argument:_normal'
+}
+
+_launchctl_reload_atf() {
+  _arguments -S \
+    '-u[Unlock the current active trial config before reloading]' \
+    '-l[Lock the current active trial config after reloading]' \
+    '-a+[Path of the active trial factors to reload]:path:_files' \
+    '*-k+[Paths of the known trial factors to reload]:path:_files' \
+    '*:path:_files'
+}
+
+_launchctl_submit() {
+  _arguments -S \
+    '-l+[Unique label for the job]:label:' \
+    '-p+[Path to executable program]:program:_files' \
+    '-o+[Path to redirect stdout]:stdout path:_files' \
+    '-e+[Path to redirect stderr]:stderr path:_files' \
+    '1:command:_command_names -e' \
+    '*::argument:_normal'
+}
+
+_launchctl_managerpid() {
+  _arguments -S
+}
+
+_launchctl_manageruid() {
+  _arguments -S
+}
+
+_launchctl_managername() {
+  _arguments -S
+}
+
+_launchctl_error() {
+  _arguments -S \
+    '1:error domain or code:_launchctl_error_domains' \
+    '2::error code:'
+}
+
+_launchctl_variant() {
+  _arguments -S
+}
+
+_launchctl_version() {
+  _arguments -S
+}
+
+_launchctl_help() {
+  _arguments -S \
+    '1::subcommand:_launchctl_subcommands'
+}
+
+_launchctl() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '1:subcommand:_launchctl_subcommands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:launchctl-${words[1]}:"
+      case "${words[1]}" in
+        bootstrap) _launchctl_bootstrap ;;
+        bootout) _launchctl_bootout ;;
+        enable) _launchctl_enable ;;
+        disable) _launchctl_disable ;;
+        kickstart) _launchctl_kickstart ;;
+        attach) _launchctl_attach ;;
+        debug) _launchctl_debug ;;
+        kill) _launchctl_kill ;;
+        blame) _launchctl_blame ;;
+        print) _launchctl_print ;;
+        print-cache) _launchctl_print_cache ;;
+        print-disabled) _launchctl_print_disabled ;;
+        print-token) _launchctl_print_token ;;
+        plist) _launchctl_plist ;;
+        procinfo) _launchctl_procinfo ;;
+        hostinfo) _launchctl_hostinfo ;;
+        resolveport) _launchctl_resolveport ;;
+        limit) _launchctl_limit ;;
+        examine) _launchctl_examine ;;
+        config) _launchctl_config ;;
+        dumpstate) _launchctl_dumpstate ;;
+        dump-xsc) _launchctl_dump_xsc ;;
+        dumpjpcategory) _launchctl_dumpjpcategory ;;
+        reboot) _launchctl_reboot ;;
+        bootshell) _launchctl_bootshell ;;
+        load) _launchctl_load ;;
+        unload) _launchctl_unload ;;
+        remove) _launchctl_remove ;;
+        list) _launchctl_list ;;
+        start) _launchctl_start ;;
+        stop) _launchctl_stop ;;
+        setenv) _launchctl_setenv ;;
+        unsetenv) _launchctl_unsetenv ;;
+        getenv) _launchctl_getenv ;;
+        bsexec) _launchctl_bsexec ;;
+        asuser) _launchctl_asuser ;;
+        reload-atf) _launchctl_reload_atf ;;
+        submit) _launchctl_submit ;;
+        managerpid) _launchctl_managerpid ;;
+        manageruid) _launchctl_manageruid ;;
+        managername) _launchctl_managername ;;
+        error) _launchctl_error ;;
+        variant) _launchctl_variant ;;
+        version) _launchctl_version ;;
+        help) _launchctl_help ;;
+      esac
+      ;;
+  esac
+}
+
+_launchctl "$@"
 

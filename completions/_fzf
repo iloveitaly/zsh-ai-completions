@@ -1,150 +1,184 @@
 #compdef fzf
 
-local -a args
+_fzf_border_styles() {
+  local -a styles=(
+    rounded sharp bold block thinblock double dashed
+    horizontal vertical top bottom left right line none
+  )
+  _describe -t border-styles 'border style' styles
+}
 
-args=(
-  # Search
-  '(-e --exact)'{-e,--exact}'[Enable exact-match]'
-  '(+x --no-extended)'{+x,--no-extended}'[Disable extended-search mode]'
-  '(-i --ignore-case)'{-i,--ignore-case}'[Case-insensitive match]'
-  '(+i --no-ignore-case)'{+i,--no-ignore-case}'[Case-sensitive match]'
-  '--smart-case[Smart-case match]'
-  '--scheme=[Scoring scheme]:scheme:(default path history)'
-  '(-n --nth)'{-n+,--nth=}'[Comma-separated list of field index expressions]:expressions'
-  '--with-nth=[Transform the presentation of each line]:expressions'
-  '--accept-nth=[Define which fields to print on accept]:expressions'
-  '(-d --delimiter)'{-d+,--delimiter=}'[Field delimiter regex]:delimiter'
-  '(+s --no-sort)'{+s,--no-sort}'[Do not sort the result]'
-  '--literal[Do not normalize latin script letters]'
-  '--tail=[Maximum number of items to keep in memory]:number'
-  '--disabled[Do not perform search]'
-  '--tiebreak=[Comma-separated list of sort criteria]:criteria:(length chunk pathname begin end index)'
+_fzf_list_border_styles() {
+  local -a styles=(
+    rounded sharp bold block thinblock double dashed
+    horizontal vertical top bottom left right none
+  )
+  _describe -t border-styles 'border style' styles
+}
 
-  # Input/Output
-  '--read0[Read input delimited by ASCII NUL characters]'
-  '--print0[Print output delimited by ASCII NUL characters]'
-  '--ansi[Enable processing of ANSI color codes]'
-  '--sync[Synchronous search for multi-staged filtering]'
+_fzf_section_border_styles() {
+  local -a styles=(
+    rounded sharp bold block thinblock double dashed
+    horizontal vertical top bottom left right line inline none
+  )
+  _describe -t border-styles 'border style' styles
+}
 
-  # Global Style
-  '--style=[Apply a style preset]:preset:(default minimal full)'
-  '--color=[Base scheme and/or custom colors]:colspec'
-  '--no-color[Disable colors]'
-  '--no-bold[Do not use bold text]'
+_fzf_style() {
+  if compset -P 'full:'; then
+    _fzf_border_styles
+  else
+    local -a presets=(default minimal full)
+    _describe -t presets 'style preset' presets
+  fi
+}
 
-  # Display Mode
-  '--height=[Display fzf window below the cursor with the given height]:height'
-  '--min-height=[Minimum height when --height is given as a percentage]:height'
-  '--tmux=[Start fzf in a tmux popup]::options'
+_fzf_color() {
+  _values -s , 'color spec' dark light base16 bw
+}
 
-  # Layout
-  '--layout=[Choose layout]:layout:(default reverse reverse-list)'
-  '--margin=[Screen margin]:margin'
-  '--padding=[Padding inside border]:padding'
-  '--border=[Draw border around the finder]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right line none)'
-  '--border-label=[Label to print on the border]:label'
-  '--border-label-pos=[Position of the border label]:column'
+_fzf_tiebreak() {
+  _values -s , 'sort criterion' length chunk pathname begin end index
+}
 
-  # List Section
-  '(-m --multi)'{-m,--multi}'::[Enable multi-select]::max'
-  '--highlight-line[Highlight the whole current line]'
-  '--cycle[Enable cyclic scroll]'
-  '--wrap[Enable line wrap]'
-  '--wrap-sign=[Indicator for wrapped lines]:string'
-  '--no-multi-line[Disable multi-line display of items when using --read0]'
-  '--raw[Enable raw mode]'
-  '--track[Track the current selection when the result is updated]'
-  '--tac[Reverse the order of the input]'
-  '--gap=[Render empty lines between each item]::n'
-  '--gap-line=[Draw horizontal line on each gap using the string]::string'
-  '--freeze-left=[Number of fields to freeze on the left]:n'
-  '--freeze-right=[Number of fields to freeze on the right]:n'
-  '--keep-right[Keep the right end of the line visible on overflow]'
-  '--scroll-off=[Number of screen lines to keep above or below]:lines'
-  '--no-hscroll[Disable horizontal scroll]'
-  '--hscroll-off=[Number of screen columns to keep to the right]:cols'
-  '--jump-labels=[Label characters for jump mode]:chars'
-  '--gutter=[Character used for the gutter column]:char'
-  '--gutter-raw=[Character used for the gutter column in raw mode]:char'
-  '--pointer=[Pointer to the current line]:str'
-  '--marker=[Multi-select marker]:str'
-  '--marker-multi-line=[Multi-select marker for multi-line entries]:str'
-  '--ellipsis=[Ellipsis to show when line is truncated]:str'
-  '--tabstop=[Number of spaces for a tab character]:spaces'
-  '--scrollbar=[Scrollbar character(s)]::chars'
-  '--no-scrollbar[Hide scrollbar]'
-  '--list-border=[Draw border around the list section]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right none)'
-  '--list-label=[Label to print on the list border]:label'
-  '--list-label-pos=[Position of the list label]:column'
+_fzf_popup_opts() {
+  _values -s , 'popup option' center top bottom left right border-native
+}
 
-  # Input Section
-  '--no-input[Disable and hide the input section]'
-  '--prompt=[Input prompt]:str'
-  '--info=[Finder info style]:style'
-  '--info-command=[Command to generate info line]:command'
-  '--separator=[Draw horizontal separator on info line using the string]:str'
-  '--no-separator[Hide info line separator]'
-  '--ghost=[Ghost text to display when the input is empty]:text'
-  '--filepath-word[Make word-wise movements respect path separators]'
-  '--input-border=[Draw border around the input section]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right line none)'
-  '--input-label=[Label to print on the input border]:label'
-  '--input-label-pos=[Position of the input label]:column'
+_fzf_preview_window() {
+  _values -s , 'preview window option' \
+    up down left right next \
+    wrap nowrap wrap-word nowrap-word \
+    cycle nocycle \
+    follow nofollow \
+    info noinfo \
+    hidden nohidden \
+    default \
+    border-rounded border-sharp border-bold border-block border-thinblock \
+    border-double border-dashed border-horizontal border-vertical \
+    border-top border-bottom border-left border-right border-line border-none
+}
 
-  # Preview Window
-  '--preview=[Command to preview highlighted line]:command'
-  '--preview-window=[Preview window layout]:opts'
-  '--preview-border=[Draw border around the preview window]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right line none)'
-  '--preview-label=[Label to print on the preview border]:label'
-  '--preview-label-pos=[Position of the preview label]:n'
+_fzf_walker() {
+  _values -s , 'walker option' file dir follow hidden
+}
 
-  # Header
-  '--header=[String to print as header]:str'
-  '--header-lines=[The first N lines of the input are treated as header]:n'
-  '--header-first[Print header before the prompt line]'
-  '--header-border=[Draw border around the header section]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right line none)'
-  '--header-lines-border=[Display header from --header-lines with a separate border]::style'
-  '--header-label=[Label to print on the header border]:label'
-  '--header-label-pos=[Position of the header label]:column'
+_fzf() {
+  _arguments -S \
+    '(-e --exact)'{-e,--exact}'[Enable exact-match]' \
+    '--no-extended[Disable extended-search mode]' \
+    '(-i --ignore-case --no-ignore-case --smart-case)'{-i,--ignore-case}'[Case-insensitive match]' \
+    '(-i --ignore-case --no-ignore-case --smart-case)--no-ignore-case[Case-sensitive match]' \
+    '(-i --ignore-case --no-ignore-case --smart-case)--smart-case[Smart-case match]' \
+    '--scheme=[Scoring scheme]:scheme:(default path history)' \
+    '(-n --nth)'{-n+,--nth=}'[Comma-separated list of field index expressions for limiting search scope]:field expressions:' \
+    '--with-nth=[Transform the presentation of each line using field index expressions]:field expressions:' \
+    '--accept-nth=[Define which fields to print on accept]:field expressions:' \
+    '(-d --delimiter)'{-d+,--delimiter=}'[Field delimiter regex]:regex:' \
+    '--no-sort[Do not sort the result]' \
+    '--literal[Do not normalize latin script letters]' \
+    '--tail=[Maximum number of items to keep in memory]:number:' \
+    '--disabled[Do not perform search]' \
+    '--tiebreak=[Comma-separated list of sort criteria when scores are tied]:criteria:_fzf_tiebreak' \
+    '--read0[Read input delimited by ASCII NUL characters]' \
+    '--print0[Print output delimited by ASCII NUL characters]' \
+    '--ansi[Enable processing of ANSI color codes]' \
+    '--sync[Synchronous search for multi-staged filtering]' \
+    '--style=[Apply a style preset]:preset:_fzf_style' \
+    '(--no-color)*--color=[Base scheme and/or custom colors]:colspec:_fzf_color' \
+    '(--color)--no-color[Disable colors]' \
+    '--no-bold[Do not use bold text]' \
+    '--height=[Display fzf window below the cursor with the given height]:height:' \
+    '--min-height=[Minimum height when --height is given as a percentage]:height:' \
+    '(--popup --tmux)'{--popup=,--tmux=}'[Start fzf in a floating pane]::options:_fzf_popup_opts' \
+    '--layout=[Choose layout]:layout:(default reverse reverse-list)' \
+    '--margin=[Screen margin]:margin:' \
+    '--padding=[Padding inside border]:padding:' \
+    '--border=[Draw border around the finder]::style:_fzf_border_styles' \
+    '--border-label=[Label to print on the border]:label:' \
+    '--border-label-pos=[Position of the border label]:column:' \
+    '(-m --multi)'{-m+,--multi=}'[Enable multi-select with tab/shift-tab]::max:' \
+    '--highlight-line[Highlight the whole current line]' \
+    '--cycle[Enable cyclic scroll]' \
+    '--wrap=[Enable line wrap]::mode:(char word)' \
+    '--wrap-sign=[Indicator for wrapped lines]:string:' \
+    '--no-multi-line[Disable multi-line display of items when using --read0]' \
+    '--raw[Enable raw mode (show non-matching items)]' \
+    '--track[Track the current selection when the result is updated]' \
+    '--id-nth=[Define item identity fields for cross-reload operations]:field expressions:' \
+    '--tac[Reverse the order of the input]' \
+    '--gap=[Render empty lines between each item]::lines:' \
+    '--gap-line=[Draw horizontal line on each gap using the string]::string:' \
+    '--freeze-left=[Number of fields to freeze on the left]:number:' \
+    '--freeze-right=[Number of fields to freeze on the right]:number:' \
+    '--keep-right[Keep the right end of the line visible on overflow]' \
+    '--scroll-off=[Number of screen lines to keep above or below when scrolling]:lines:' \
+    '--no-hscroll[Disable horizontal scroll]' \
+    '--hscroll-off=[Number of screen columns to keep to the right of the highlighted substring]:columns:' \
+    '--jump-labels=[Label characters for jump mode]:characters:' \
+    '--gutter=[Character used for the gutter column]:char:' \
+    '--gutter-raw=[Character used for the gutter column in raw mode]:char:' \
+    '--pointer=[Pointer to the current line]:string:' \
+    '--marker=[Multi-select marker]:string:' \
+    '--marker-multi-line=[Multi-select marker for multi-line entries]:string:' \
+    '--ellipsis=[Ellipsis to show when line is truncated]:string:' \
+    '--tabstop=[Number of spaces for a tab character]:spaces:' \
+    '(--no-scrollbar)--scrollbar=[Scrollbar characters for list section and preview window]::characters:' \
+    '(--scrollbar)--no-scrollbar[Hide scrollbar]' \
+    '--list-border=[Draw border around the list section]::style:_fzf_list_border_styles' \
+    '--list-label=[Label to print on the list border]:label:' \
+    '--list-label-pos=[Position of the list label]:column:' \
+    '--no-input[Disable and hide the input section]' \
+    '--prompt=[Input prompt]:prompt:' \
+    '--info=[Finder info style]:style:(default right hidden inline inline-right)' \
+    '--info-command=[Command to generate info line]:command:_cmdstring' \
+    '(--no-separator)--separator=[Draw horizontal separator on info line]:string:' \
+    '(--separator)--no-separator[Hide info line separator]' \
+    '--ghost=[Ghost text to display when the input is empty]:text:' \
+    '--filepath-word[Make word-wise movements respect path separators]' \
+    '--input-border=[Draw border around the input section]::style:_fzf_border_styles' \
+    '--input-label=[Label to print on the input border]:label:' \
+    '--input-label-pos=[Position of the input label]:column:' \
+    '--preview=[Command to preview highlighted line]:command:_cmdstring' \
+    '--preview-window=[Preview window layout]:options:_fzf_preview_window' \
+    '--preview-border=[Draw border around the preview window]::style:_fzf_border_styles' \
+    '--preview-label=[Label to print on the preview border]:label:' \
+    '--preview-label-pos=[Position of the preview label]:column:' \
+    '--preview-wrap-sign=[Indicator for wrapped lines in the preview window]:string:' \
+    '--header=[String to print as header]:string:' \
+    '--header-lines=[Treat the first N lines of input as header]:lines:' \
+    '--header-first[Print header before the prompt line]' \
+    '--header-border=[Draw border around the header section]::style:_fzf_section_border_styles' \
+    '--header-lines-border=[Display header from --header-lines with a separate border]::style:_fzf_section_border_styles' \
+    '--header-label=[Label to print on the header border]:label:' \
+    '--header-label-pos=[Position of the header label]:column:' \
+    '--footer=[String to print as footer]:string:' \
+    '--footer-border=[Draw border around the footer section]::style:_fzf_section_border_styles' \
+    '--footer-label=[Label to print on the footer border]:label:' \
+    '--footer-label-pos=[Position of the footer label]:column:' \
+    '(-q --query)'{-q+,--query=}'[Start the finder with the given query]:query:' \
+    '(-1 --select-1)'{-1,--select-1}'[Automatically select the only match]' \
+    '(-0 --exit-0)'{-0,--exit-0}'[Exit immediately when there is no match]' \
+    '(-f --filter)'{-f+,--filter=}'[Print matches for the initial query and exit]:query:' \
+    '--print-query[Print query as the first line]' \
+    '--expect=[Comma-separated list of keys to complete fzf]:keys:' \
+    '*--bind=[Custom key/event bindings]:bindings:' \
+    '--with-shell=[Shell command and flags to start child processes with]:command:_cmdstring' \
+    '(--listen-unsafe)--listen=[Start HTTP server to receive actions via TCP or Unix domain socket]::address or socket:_files' \
+    '(--listen)--listen-unsafe=[Start HTTP server allowing remote process execution]::address or socket:_files' \
+    '--walker=[Directory traversal options]:options:_fzf_walker' \
+    '*--walker-root=[List of directories to walk]:directory:_files -/' \
+    '--walker-skip=[Comma-separated list of directory names to skip]:directories:' \
+    '--history=[File to store fzf search history]:file:_files' \
+    '--history-size=[Maximum number of entries to keep in the history file]:size:' \
+    '(- *)--bash[Print script to set up Bash shell integration]' \
+    '(- *)--zsh[Print script to set up Zsh shell integration]' \
+    '(- *)--fish[Print script to set up Fish shell integration]' \
+    '(- *)--nushell[Print script to set up Nushell integration]' \
+    '(- *)--version[Display version information and exit]' \
+    '(- *)--help[Show help message]' \
+    '(- *)--man[Show man page]'
+}
 
-  # Footer
-  '--footer=[String to print as footer]:str'
-  '--footer-border=[Draw border around the footer section]::style:(rounded sharp bold block thinblock double horizontal vertical top bottom left right line none)'
-  '--footer-label=[Label to print on the footer border]:label'
-  '--footer-label-pos=[Position of the footer label]:column'
+_fzf "$@"
 
-  # Scripting
-  '(-q --query)'{-q+,--query=}'[Start the finder with the given query]:str'
-  '(-1 --select-1)'{-1,--select-1}'[Automatically select the only match]'
-  '(-0 --exit-0)'{-0,--exit-0}'[Exit immediately when there is no match]'
-  '(-f --filter)'{-f+,--filter=}'[Print matches for the initial query and exit]:str'
-  '--print-query[Print query as the first line]'
-  '--expect=[Comma-separated list of keys to complete fzf]:keys'
-
-  # Key/Event Binding
-  '*--bind=[Custom key/event bindings]:bindings'
-
-  # Advanced
-  '--with-shell=[Shell command and flags to start child processes with]:str'
-  '--listen=[Start HTTP server to receive actions]::address_port'
-
-  # Directory Traversal
-  '--walker=[Walker options]:opts'
-  '--walker-root=[List of directories to walk]:dir:_dirs'
-  '--walker-skip=[Comma-separated list of directory names to skip]:dirs'
-
-  # History
-  '--history=[File to store fzf search history]:file:_files'
-  '--history-size=[Maximum number of entries to keep in the file]:n'
-
-  # Shell Integration
-  '--bash[Print script to set up Bash shell integration]'
-  '--zsh[Print script to set up Zsh shell integration]'
-  '--fish[Print script to set up Fish shell integration]'
-
-  # Help
-  '--version[Display version information and exit]'
-  '--help[Show help message]'
-  '--man[Show man page]'
-)
-
-_arguments -S $args

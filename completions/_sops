@@ -1,130 +1,452 @@
 #compdef sops
 
-local context state state_descr line
-typeset -A opt_args
+_sops_opts_config_verbose() {
+  reply=(
+    '--config=[Path to sops config file]:file:_files'
+    '--verbose[Enable verbose logging output]'
+  )
+}
+
+_sops_opts_keyservice() {
+  reply=(
+    '--aws-profile=[AWS profile to use for requests to AWS]:profile:'
+    '--enable-local-keyservice[Use local key service]'
+    '*--keyservice=[Specify additional key services to use]:uri:'
+  )
+}
+
+_sops_opts_master_keys() {
+  reply=(
+    '(-k --kms)'{-k+,--kms=}'[Comma-separated list of KMS ARNs]:kms arns:'
+    '--gcp-kms=[Comma-separated list of GCP KMS resource IDs]:gcp kms ids:'
+    '--hckms=[Comma-separated list of HuaweiCloud KMS key IDs]:hckms ids:'
+    '--azure-kv=[Comma-separated list of Azure Key Vault URLs]:azure kv urls:'
+    '--hc-vault-transit=[Comma-separated list of Vault transit key URIs]:vault uris:'
+    '(-p --pgp)'{-p+,--pgp=}'[Comma-separated list of PGP fingerprints]:pgp fingerprints:'
+    '(-a --age)'{-a+,--age=}'[Comma-separated list of age recipients]:age recipients:'
+    '--encryption-context=[Comma-separated list of KMS encryption context key-value pairs]:context:'
+    '--shamir-secret-sharing-threshold=[Number of master keys required to retrieve the data key with Shamir]:threshold:'
+  )
+}
+
+_sops_opts_key_rotation() {
+  reply=(
+    '--add-gcp-kms=[Add GCP KMS key resource IDs to master keys]:gcp kms ids:'
+    '--rm-gcp-kms=[Remove GCP KMS key resource IDs from master keys]:gcp kms ids:'
+    '--add-hckms=[Add HuaweiCloud KMS key IDs to master keys]:hckms ids:'
+    '--rm-hckms=[Remove HuaweiCloud KMS key IDs from master keys]:hckms ids:'
+    '--add-azure-kv=[Add Azure Key Vault key URLs to master keys]:azure kv urls:'
+    '--rm-azure-kv=[Remove Azure Key Vault key URLs from master keys]:azure kv urls:'
+    '--add-kms=[Add KMS ARNs to master keys]:kms arns:'
+    '--rm-kms=[Remove KMS ARNs from master keys]:kms arns:'
+    '--add-hc-vault-transit=[Add Vault transit key URIs to master keys]:vault uris:'
+    '--rm-hc-vault-transit=[Remove Vault transit key URIs from master keys]:vault uris:'
+    '--add-age=[Add age recipients to master keys]:age recipients:'
+    '--rm-age=[Remove age recipients from master keys]:age recipients:'
+    '--add-pgp=[Add PGP fingerprints to master keys]:pgp fingerprints:'
+    '--rm-pgp=[Remove PGP fingerprints from master keys]:pgp fingerprints:'
+  )
+}
+
+_sops_opts_encryption_rules() {
+  reply=(
+    '--mac-only-encrypted[Compute MAC only over values which end up encrypted]'
+    '--unencrypted-suffix=[Override the unencrypted key suffix]:suffix:'
+    '--encrypted-suffix=[Override the encrypted key suffix]:suffix:'
+    '--unencrypted-regex=[Set the unencrypted key regex]:regex:'
+    '--encrypted-regex=[Set the encrypted key regex]:regex:'
+    '--unencrypted-comment-regex=[Set the unencrypted comment regex]:regex:'
+    '--encrypted-comment-regex=[Set the encrypted comment regex]:regex:'
+  )
+}
+
+_sops_opts_types() {
+  reply=(
+    '--input-type=[Input file format]:type:(json yaml dotenv ini binary)'
+    '--output-type=[Output file format]:type:(json yaml dotenv ini binary)'
+  )
+}
+
+_sops_opts_decryption() {
+  reply=(
+    '--ignore-mac[Ignore Message Authentication Code during decryption]'
+    '--decryption-order=[Comma-separated list of decryption key types]:order:'
+  )
+}
+
+_sops_opts_io() {
+  reply=(
+    '(-i --in-place)'{-i,--in-place}'[Write output back to the same file instead of stdout]'
+    '--output=[Save output after encryption or decryption to the specified file]:file:_files'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '--indent=[Number of spaces to indent YAML or JSON encoded file]:spaces:'
+  )
+}
 
 _sops_commands() {
   local -a commands
   commands=(
     'completion:Generate shell completion scripts'
-    'exec-env:execute a command with decrypted values inserted into the environment'
-    'exec-file:execute a command with the decrypted contents as a temporary file'
+    'exec-env:Execute a command with decrypted values inserted into the environment'
+    'exec-file:Execute a command with the decrypted contents as a temporary file'
     'publish:Publish sops file or directory to a configured destination'
-    'keyservice:start a SOPS key service server'
-    'filestatus:check the status of the file, returning encryption status'
-    'groups:modify the groups on a SOPS file'
-    'updatekeys:update the keys of SOPS files using the config file'
-    'decrypt:decrypt a file, and output the results to stdout'
-    'encrypt:encrypt a file, and output the results to stdout'
-    'rotate:generate a new data encryption key and reencrypt all values with the new key'
-    'edit:edit an encrypted file'
-    'set:set a specific key or branch in the input document'
-    'unset:unset a specific key or branch in the input document'
-    'help:Shows a list of commands or help for one command'
+    'keyservice:Start a SOPS key service server'
+    'filestatus:Check the status of the file and return encryption status'
+    'groups:Modify the groups on a SOPS file'
+    'updatekeys:Update the keys of SOPS files using the config file'
+    'decrypt:Decrypt a file and output the results to stdout'
+    'encrypt:Encrypt a file and output the results to stdout'
+    'rotate:Generate a new data encryption key and reencrypt all values with the new key'
+    'edit:Edit an encrypted file'
+    'set:Set a specific key or branch in the input document'
+    'unset:Unset a specific key or branch in the input document'
+    'help:Show a list of commands or help for one command'
+    'h:Show a list of commands or help for one command'
   )
   _describe -t commands 'sops command' commands
 }
 
-local -a global_opts
-global_opts=(
-  '(-d --decrypt)'{-d,--decrypt}'[decrypt a file and output the result to stdout]'
-  '(-e --encrypt)'{-e,--encrypt}'[encrypt a file and output the result to stdout]'
-  '(-r --rotate)'{-r,--rotate}'[generate a new data encryption key and reencrypt all values with the new key]'
-  '--disable-version-check[do not check whether the current version is latest during --version]'
-  '--check-for-updates[do check whether the current version is latest during --version]'
-  '(-k --kms)'{-k,--kms}'[comma separated list of KMS ARNs]:kms arn'
-  '--aws-profile[The AWS profile to use for requests to AWS]:profile'
-  '--gcp-kms[comma separated list of GCP KMS resource IDs]:gcp kms id'
-  '--azure-kv[comma separated list of Azure Key Vault URLs]:azure kv url'
-  '--hc-vault-transit[comma separated list of vault key URIs]:vault uri'
-  '(-p --pgp)'{-p,--pgp}'[comma separated list of PGP fingerprints]:pgp fp'
-  '(-a --age)'{-a,--age}'[comma separated list of age recipients]:age recipient'
-  '(-i --in-place)'{-i,--in-place}'[write output back to the same file instead of stdout]'
-  '--extract[extract a specific key or branch from the input document]:key path'
-  '--input-type[specify input type]:input type:(json yaml dotenv binary)'
-  '--output-type[specify output type]:output type:(json yaml dotenv binary)'
-  '(-s --show-master-keys)'{-s,--show-master-keys}'[display master encryption keys in the file during editing]'
-  '--add-gcp-kms[add GCP KMS key resource IDs]:gcp kms id'
-  '--rm-gcp-kms[remove GCP KMS key resource IDs]:gcp kms id'
-  '--add-azure-kv[add Azure Key Vault key URLs]:azure kv url'
-  '--rm-azure-kv[remove Azure Key Vault key URLs]:azure kv url'
-  '--add-kms[add KMS ARNs]:kms arn'
-  '--rm-kms[remove KMS ARNs]:kms arn'
-  '--add-hc-vault-transit[add Vault URI keys]:vault uri'
-  '--rm-hc-vault-transit[remove Vault URI keys]:vault uri'
-  '--add-age[add age recipients fingerprints]:age recipient'
-  '--rm-age[remove age recipients]:age recipient'
-  '--add-pgp[add PGP fingerprints]:pgp fp'
-  '--rm-pgp[remove PGP fingerprints]:pgp fp'
-  '--ignore-mac[ignore Message Authentication Code during decryption]'
-  '--mac-only-encrypted[compute MAC only over values which end up encrypted]'
-  '--unencrypted-suffix[override the unencrypted key suffix]:suffix'
-  '--encrypted-suffix[override the encrypted key suffix]:suffix'
-  '--unencrypted-regex[set the unencrypted key regex]:regex'
-  '--encrypted-regex[set the encrypted key regex]:regex'
-  '--unencrypted-comment-regex[set the unencrypted comment suffix]:regex'
-  '--encrypted-comment-regex[set the encrypted comment suffix]:regex'
-  '--config[path to sops config file]:config file:_files'
-  '--encryption-context[comma separated list of KMS encryption context key\:value pairs]:context'
-  '--set[set a specific key or branch in the input document (edit mode only)]:value'
-  '--shamir-secret-sharing-threshold[number of master keys required to retrieve the data key]:number'
-  '--indent[number of spaces to indent YAML or JSON encoded file]:number'
-  '--verbose[Enable verbose logging output]'
-  '--output[Save the output after encryption or decryption to the file specified]:output file:_files'
-  '--filename-override[Use this filename instead of the provided argument for loading configuration]:filename'
-  '--decryption-order[comma separated list of decryption key types]:order'
-  '--enable-local-keyservice[use local key service]'
-  '--keyservice[Specify the key services to use in addition to the local one]:service'
-  '(-h --help)'{-h,--help}'[show help]'
-  '(-v --version)'{-v,--version}'[print the version]'
-)
-
-_arguments -C -S \
-  "${global_opts[@]}" \
-  '1: :->command' \
-  '*:: :->args' && return
-
-if [[ $state == command ]]; then
+_sops_command_or_file() {
   _alternative \
     'commands:sops command:_sops_commands' \
     'files:file:_files'
-  return
-fi
+}
 
-if [[ $state == args ]]; then
-  case $line[1] in
-    (exec-env|exec-file)
-      _arguments \
-        "${global_opts[@]}" \
-        '1:file:_files' \
-        '*::command:_command_names -e'
-      ;;
-    (publish)
-       _arguments \
-        "${global_opts[@]}" \
-        '1:file:_files' \
-        '*:destination'
-      ;;
-    (set)
-       _arguments \
-        "${global_opts[@]}" \
-        '1:file:_files' \
-        '2:key' \
-        '3:value'
-      ;;
-    (unset)
-       _arguments \
-        "${global_opts[@]}" \
-        '1:file:_files' \
-        '2:key'
-      ;;
-    (help)
-       _arguments '1:command:_sops_commands'
-       ;;
-    (completion|keyservice|filestatus|groups|updatekeys|decrypt|encrypt|rotate|edit)
-       _arguments \
-         "${global_opts[@]}" \
-         '*:file:_files'
-       ;;
-  esac
-fi
+_sops_completion() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1:shell:(bash zsh)'
+}
+
+_sops_exec_env() {
+  local -a reply opts
+  opts=(
+    '--background[Background the process and do not wait for it to complete]'
+    '--user=[User to run the command as]:user:_users'
+    '--same-process[Run the command in the same process]'
+    '--pristine[Start with a pristine environment before inserting decrypted values]'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '--input-type=[Input file format]:type:(json yaml dotenv ini binary)'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files' \
+    '2:command:_command_names -e' \
+    '*::arguments:_normal'
+}
+
+_sops_exec_file() {
+  local -a reply opts
+  opts=(
+    '--background[Background the process and do not wait for it to complete]'
+    '--no-fifo[Use a regular file instead of a FIFO]'
+    '--user=[User to run the command as]:user:_users'
+    '--same-process[Run the command in the same process]'
+    '--filename=[Filename for the temporary file]:filename:'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files' \
+    '2:command:_command_names -e' \
+    '*::arguments:_normal'
+}
+
+_sops_publish() {
+  local -a reply opts
+  opts=(
+    '(-y --yes)'{-y,--yes}'[Pre-approve all changes and run non-interactively]'
+    '--omit-extensions[Omit file extensions in destination path when publishing]'
+    '--recursive[Publish directories recursively]'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '*:file or directory:_files'
+}
+
+_sops_keyservice() {
+  _arguments -S \
+    '--net=[Network to listen on]:network:(tcp unix)' \
+    '--addr=[Address to listen on]:address:' \
+    '--prompt[Prompt user to confirm every incoming request]' \
+    '--verbose[Enable verbose logging output]' \
+    '(- *)'{-h,--help}'[Show help]'
+}
+
+_sops_filestatus() {
+  local -a reply opts
+  opts=(
+    '--input-type=[Input file format]:type:(json yaml dotenv ini binary)'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files'
+}
+
+_sops_groups_commands() {
+  local -a commands
+  commands=(
+    'add:Add a new group to a SOPS file'
+    'delete:Delete a key group from a SOPS file'
+    'help:Show a list of commands or help for one command'
+    'h:Show a list of commands or help for one command'
+  )
+  _describe -t commands 'groups command' commands
+}
+
+_sops_groups_add() {
+  local -a reply opts
+  opts=(
+    '(-f --file)'{-f+,--file=}'[File to add the group to]:file:_files'
+    '(-i --in-place)'{-i,--in-place}'[Modify the file in place]'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_master_keys; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}"
+}
+
+_sops_groups_delete() {
+  local -a reply opts
+  opts=(
+    '(-f --file)'{-f+,--file=}'[File to delete the group from]:file:_files'
+    '(-i --in-place)'{-i,--in-place}'[Modify the file in place]'
+    '--shamir-secret-sharing-threshold=[Number of master keys required to retrieve the data key with Shamir]:threshold:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:group index:'
+}
+
+_sops_groups() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(- *)'{-h,--help}'[Show help]' \
+    '1: :_sops_groups_commands' \
+    '*:: :->args'
+
+  if [[ $state == args ]]; then
+    case $line[1] in
+      add) _sops_groups_add ;;
+      delete) _sops_groups_delete ;;
+      help|h) _arguments -S '1: :_sops_groups_commands' ;;
+    esac
+  fi
+}
+
+_sops_updatekeys() {
+  local -a reply opts
+  opts=(
+    '(-y --yes)'{-y,--yes}'[Pre-approve all changes and run non-interactively]'
+    '--indent=[Number of spaces to indent YAML or JSON encoded file]:spaces:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '*:file:_files'
+}
+
+_sops_decrypt() {
+  local -a reply opts
+  opts=(
+    '--extract=[Extract a specific key or branch from the input document]:path:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_io; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files'
+}
+
+_sops_encrypt() {
+  local -a reply opts
+  opts=(
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_master_keys; opts+=("${reply[@]}")
+  _sops_opts_encryption_rules; opts+=("${reply[@]}")
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_io; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files'
+}
+
+_sops_rotate() {
+  local -a reply opts
+  opts=(
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_key_rotation; opts+=("${reply[@]}")
+  _sops_opts_encryption_rules; opts+=("${reply[@]}")
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_io; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files'
+}
+
+_sops_edit() {
+  local -a reply opts
+  opts=(
+    '(-s --show-master-keys)'{-s,--show-master-keys}'[Display master encryption keys in the file during editing]'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '--indent=[Number of spaces to indent YAML or JSON encoded file]:spaces:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_master_keys; opts+=("${reply[@]}")
+  _sops_opts_encryption_rules; opts+=("${reply[@]}")
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files'
+}
+
+_sops_set() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+
+  opts=(
+    '(--value-stdin)--value-file[Read value from the file path provided as the value argument]'
+    '(--value-file)--value-stdin[Read value from standard input]'
+    '--idempotent[Do not modify the file if the value is already equal]'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '--indent=[Number of spaces to indent YAML or JSON encoded file]:spaces:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files' \
+    '2:key path:' \
+    '3:value:->value'
+
+  if [[ $state == value ]]; then
+    if (( $+opt_args[--value-file] )); then
+      _files
+    elif (( ! $+opt_args[--value-stdin] )); then
+      _message 'JSON encoded value'
+    fi
+  fi
+}
+
+_sops_unset() {
+  local -a reply opts
+  opts=(
+    '--idempotent[Do not fail if the key does not exist]'
+    '--filename-override=[Filename to use for loading config and determining file types]:file:_files'
+    '--indent=[Number of spaces to indent YAML or JSON encoded file]:spaces:'
+    '(- *)'{-h,--help}'[Show help]'
+  )
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -S "${opts[@]}" \
+    '1:file:_files' \
+    '2:key path:'
+}
+
+_sops_help() {
+  _arguments -S \
+    '1: :_sops_commands'
+}
+
+_sops() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+
+  opts=(
+    '(-d --decrypt -e --encrypt -r --rotate)'{-d,--decrypt}'[Decrypt a file and output the result to stdout]'
+    '(-d --decrypt -e --encrypt -r --rotate)'{-e,--encrypt}'[Encrypt a file and output the result to stdout]'
+    '(-d --decrypt -e --encrypt -r --rotate)'{-r,--rotate}'[Generate a new data encryption key and reencrypt all values with the new key]'
+    '(--check-for-updates)--disable-version-check[Do not check whether the current version is latest during --version]'
+    '(--disable-version-check)--check-for-updates[Check whether the current version is latest during --version]'
+    '--extract=[Extract a specific key or branch from the input document (decrypt mode only)]:path:'
+    '(-s --show-master-keys)'{-s,--show-master-keys}'[Display master encryption keys in the file during editing]'
+    '--set=[Set a specific key or branch in the input document (edit mode only)]:key and json value:'
+    '(- *)'{-h,--help}'[Show help]'
+    '(- *)'{-v,--version}'[Print the version]'
+  )
+  _sops_opts_master_keys; opts+=("${reply[@]}")
+  _sops_opts_key_rotation; opts+=("${reply[@]}")
+  _sops_opts_encryption_rules; opts+=("${reply[@]}")
+  _sops_opts_types; opts+=("${reply[@]}")
+  _sops_opts_decryption; opts+=("${reply[@]}")
+  _sops_opts_io; opts+=("${reply[@]}")
+  _sops_opts_keyservice; opts+=("${reply[@]}")
+  _sops_opts_config_verbose; opts+=("${reply[@]}")
+
+  _arguments -C -S \
+    "${opts[@]}" \
+    '1: :_sops_command_or_file' \
+    '*:: :->args'
+
+  if [[ $state == args ]]; then
+    case $line[1] in
+      completion) _sops_completion ;;
+      exec-env) _sops_exec_env ;;
+      exec-file) _sops_exec_file ;;
+      publish) _sops_publish ;;
+      keyservice) _sops_keyservice ;;
+      filestatus) _sops_filestatus ;;
+      groups) _sops_groups ;;
+      updatekeys) _sops_updatekeys ;;
+      decrypt) _sops_decrypt ;;
+      encrypt) _sops_encrypt ;;
+      rotate) _sops_rotate ;;
+      edit) _sops_edit ;;
+      set) _sops_set ;;
+      unset) _sops_unset ;;
+      help|h) _sops_help ;;
+      *) _files ;;
+    esac
+  fi
+}
+
+_sops "$@"
+

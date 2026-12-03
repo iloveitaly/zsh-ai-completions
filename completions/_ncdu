@@ -1,44 +1,76 @@
 #compdef ncdu
 
-_arguments -S \
-  '(-h --help)'{-h,--help}'[Print help message]' \
-  '(-v -V --version)'{-v,-V,--version}'[Print version]' \
-  '-f[Import scanned directory from FILE]:import file:_files' \
-  '-o[Export scanned directory to FILE in JSON format]:export json file:_files' \
-  '-O[Export scanned directory to FILE in binary format]:export binary file:_files' \
-  '(-e --extended)'{-e,--extended}'[Enable extended information]' \
-  '--ignore-config[Do not load config files]' \
-  '(-x --one-file-system)'{-x,--one-file-system}'[Stay on the same filesystem]' \
-  '*--exclude[Exclude files that match PATTERN]:pattern' \
-  '(-X --exclude-from)'{-X,--exclude-from}'[Exclude files that match any pattern in FILE]:file:_files' \
-  '--exclude-caches[Exclude directories containing CACHEDIR.TAG]' \
-  '(-L --follow-symlinks)'{-L,--follow-symlinks}'[Follow symbolic links (excluding directories)]' \
-  '--exclude-kernfs[Exclude Linux pseudo filesystems]' \
-  '-t[Scan with NUM threads]:threads' \
-  '(-c --compress)'{-c,--compress}'[Use Zstandard compression with -o]' \
-  '--compress-level[Set compression level]:level' \
-  '--export-block-size[Set export block size with -O]:block size (KiB)' \
-  '(-0 -1 -2)'{-0,-1,-2}'[UI to use when scanning]' \
-  '(-q --slow-ui-updates)'{-q,--slow-ui-updates}'[Quiet mode, refresh interval 2 seconds]' \
-  '(--enable-shell --disable-shell)'{--enable-shell,--disable-shell}'[Enable/disable shell spawning feature]' \
-  '(--enable-delete --disable-delete)'{--enable-delete,--disable-delete}'[Enable/disable file deletion feature]' \
-  '(--enable-refresh --disable-refresh)'{--enable-refresh,--disable-refresh}'[Enable/disable directory refresh feature]' \
-  '-r[Read only mode (--disable-delete)]' \
-  '-rr[Read only++ mode (--disable-delete & --disable-shell)]' \
-  '--si[Use base 10 (SI) prefixes instead of base 2]' \
-  '--apparent-size[Show apparent size instead of disk usage by default]' \
-  '--hide-hidden[Hide hidden or excluded files by default]' \
-  '--show-itemcount[Show item count column by default]' \
-  '--show-mtime[Show mtime column by default (requires -e)]' \
-  '--show-graph[Show graph column by default]' \
-  '--show-percent[Show percent column by default]' \
-  '--graph-style[Set graph style]:style:(hash half-block eighth-block)' \
-  '--shared-column[Set shared column visibility]:visibility:(off shared unique)' \
-  '--sort[Sort by column]:column:((disk-usage name apparent-size itemcount mtime){,-asc,-desc})' \
-  '--enable-natsort[Use natural order when sorting by name]' \
-  '--group-directories-first[Sort directories before files]' \
-  '--confirm-quit[Ask confirmation before quitting ncdu]' \
-  '--no-confirm-delete[Do not ask confirmation before deletion]' \
-  '--delete-command[Command to run for file deletion]:command' \
-  '--color[Set color scheme]:scheme:(off dark dark-bg)' \
-  '::directory:_files -/'
+_ncdu_sort_orders() {
+  local -a orders
+  orders=(
+    'disk-usage:Sort by disk usage'
+    'disk-usage-asc:Sort by disk usage ascending'
+    'disk-usage-desc:Sort by disk usage descending'
+    'name:Sort by name'
+    'name-asc:Sort by name ascending'
+    'name-desc:Sort by name descending'
+    'apparent-size:Sort by apparent size'
+    'apparent-size-asc:Sort by apparent size ascending'
+    'apparent-size-desc:Sort by apparent size descending'
+    'itemcount:Sort by item count'
+    'itemcount-asc:Sort by item count ascending'
+    'itemcount-desc:Sort by item count descending'
+    'mtime:Sort by modification time'
+    'mtime-asc:Sort by modification time ascending'
+    'mtime-desc:Sort by modification time descending'
+  )
+  _describe -t sort-orders 'sort order' orders
+}
+
+_ncdu() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Display help message]' \
+    '(- *)'{-v,-V,--version}'[Print version]' \
+    '-f+[Import scanned directory from file]:file:_files' \
+    '-o+[Export scanned directory to file in JSON format]:file:_files' \
+    '-O+[Export scanned directory to file in binary format]:file:_files' \
+    '(-e --extended)'{-e,--extended}'[Enable extended information]' \
+    '--ignore-config[Do not load config files]' \
+    '(-x --one-file-system)'{-x,--one-file-system}'[Stay on the same filesystem]' \
+    '*--exclude=[Exclude files matching pattern]:pattern:' \
+    '*'{-X+,--exclude-from=}'[Exclude files matching any pattern in file]:file:_files' \
+    '--exclude-caches[Exclude directories containing CACHEDIR.TAG]' \
+    '(-L --follow-symlinks)'{-L,--follow-symlinks}'[Follow symbolic links (excluding directories)]' \
+    '--exclude-kernfs[Exclude Linux pseudo filesystems (procfs, sysfs, cgroup, ...)]' \
+    '-t+[Scan with specified number of threads]:threads:' \
+    '(-c --compress)'{-c,--compress}'[Use Zstandard compression with -o]' \
+    '--compress-level=[Set compression level]:level:' \
+    '--export-block-size=[Set export block size in KiB with -O]:kib:' \
+    '(-1 -2)-0[UI to use when scanning (none)]' \
+    '(-0 -2)-1[UI to use when scanning (minimal)]' \
+    '(-0 -1)-2[UI to use when scanning (full ncurses)]' \
+    '(-q --slow-ui-updates)'{-q,--slow-ui-updates}'[Quiet mode, refresh interval 2 seconds]' \
+    '(--disable-shell)--enable-shell[Enable shell spawning feature]' \
+    '(--enable-shell)--disable-shell[Disable shell spawning feature]' \
+    '(--disable-delete)--enable-delete[Enable file deletion feature]' \
+    '(--enable-delete)--disable-delete[Disable file deletion feature]' \
+    '(--disable-refresh)--enable-refresh[Enable directory refresh feature]' \
+    '(--enable-refresh)--disable-refresh[Disable directory refresh feature]' \
+    '(-rr)*-r[Read only (--disable-delete)]' \
+    '(-r)-rr[Read only++ (--disable-delete and --disable-shell)]' \
+    '--si[Use base 10 (SI) prefixes instead of base 2]' \
+    '--apparent-size[Show apparent size instead of disk usage by default]' \
+    '--hide-hidden[Hide hidden or excluded files by default]' \
+    '--show-itemcount[Show item count column by default]' \
+    '--show-mtime[Show mtime column by default (requires -e)]' \
+    '--show-graph[Show graph column by default]' \
+    '--show-percent[Show percent column by default]' \
+    '--graph-style=[Set graph column style]:style:(hash half-block eighth-block)' \
+    '--shared-column=[Set shared column display]:mode:(off shared unique)' \
+    '--sort=[Set default sort order]:column:_ncdu_sort_orders' \
+    '--enable-natsort[Use natural order when sorting by name]' \
+    '--group-directories-first[Sort directories before files]' \
+    '--confirm-quit[Ask confirmation before quitting ncdu]' \
+    '--no-confirm-delete[Do not ask confirmation before deletion]' \
+    '--delete-command=[Command to run for file deletion]:command:_command_names -e' \
+    '--color=[Set color scheme]:scheme:(off dark dark-bg)' \
+    '1:directory:_files -/'
+}
+
+_ncdu "$@"
+

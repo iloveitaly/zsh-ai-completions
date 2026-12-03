@@ -1,0 +1,1586 @@
+#compdef uv
+
+_uv_global_opts_base() {
+  reply=(
+    '*'{-q,--quiet}'[Use quiet output]'
+    '*'{-v,--verbose}'[Use verbose output]'
+    '--color=[Control the use of color in output]:color choice:(auto always never)'
+    '--system-certs[Load TLS certificates from the platform native certificate store]'
+    '*--allow-insecure-host=[Allow insecure connections to a host]:host:'
+    '--no-progress[Hide all progress outputs]'
+    '--directory=[Change to the given directory prior to running the command]:directory:_files -/'
+    '--project=[Discover a project in the given directory]:project:_files -/'
+    '--config-file=[Path to a uv.toml file to use for configuration]:config file:_files'
+    '--no-config[Avoid discovering configuration files]'
+    '(-h --help)'{-h,--help}'[Display the concise help for this command]'
+  )
+}
+
+_uv_global_opts() {
+  local -a base
+  _uv_global_opts_base
+  base=("${reply[@]}")
+  reply=(
+    "${base[@]}"
+    '--offline[Disable network access]'
+  )
+}
+
+_uv_cache_opts() {
+  reply=(
+    '(-n --no-cache)'{-n,--no-cache}'[Avoid reading from or writing to the cache]'
+    '--cache-dir=[Path to the cache directory]:cache dir:_files -/'
+  )
+}
+
+_uv_cache_refresh_opts() {
+  local -a base
+  _uv_cache_opts
+  base=("${reply[@]}")
+  reply=(
+    "${base[@]}"
+    '--refresh[Refresh all cached data]'
+    '*--refresh-package=[Refresh cached data for a specific package]:package:'
+  )
+}
+
+_uv_python_opts() {
+  reply=(
+    '--managed-python[Require use of uv-managed Python versions]'
+    '--no-managed-python[Disable use of uv-managed Python versions]'
+    '--no-python-downloads[Disable automatic downloads of Python]'
+  )
+}
+
+_uv_python_interpreter_opts() {
+  local -a base
+  _uv_python_opts
+  base=("${reply[@]}")
+  reply=(
+    '(-p --python)'{-p+,--python=}'[The Python interpreter to use]:python:'
+    "${base[@]}"
+  )
+}
+
+_uv_index_opts() {
+  reply=(
+    '*--index=[Indexes to use when resolving dependencies]:index:'
+    '--default-index=[The default package index]:index:'
+    '(-i --index-url)'{-i+,--index-url=}'[URL of the Python package index]:url:'
+    '*--extra-index-url=[Extra URLs of package indexes to use]:url:'
+    '*'{-f+,--find-links=}'[Locations to search for candidate distributions]:location:_files'
+    '--no-index[Ignore the registry index]'
+    '--index-strategy=[Strategy when resolving against multiple index URLs]:strategy:(first-index unsafe-first-match unsafe-best-match)'
+    '--keyring-provider=[Attempt to use keyring for authentication for index URLs]:provider:(disabled subprocess)'
+  )
+}
+
+_uv_resolver_base_opts() {
+  reply=(
+    '--resolution=[Strategy when selecting between compatible versions]:resolution:(highest lowest lowest-direct)'
+    '--prerelease=[Strategy when considering pre-release versions]:prerelease:(disallow allow if-necessary explicit if-necessary-or-explicit)'
+    '*--prerelease-package=[Strategy when considering pre-release versions for a specific package]:package:'
+    '--fork-strategy=[Strategy when selecting multiple versions across Python versions and platforms]:strategy:(fewest requires-python)'
+    '--exclude-newer=[Limit candidate packages to those uploaded prior to the given date]:date:'
+    '*--exclude-newer-package=[Limit candidate packages for specific packages to those uploaded prior to the given date]:package:'
+    '--no-sources[Ignore the tool.uv.sources table when resolving dependencies]'
+    '*--no-sources-package=[Do not use sources from tool.uv.sources for the specified packages]:package:'
+  )
+}
+
+_uv_resolver_opts() {
+  local -a base
+  _uv_resolver_base_opts
+  base=("${reply[@]}")
+  reply=(
+    '(-U --upgrade)'{-U,--upgrade}'[Allow package upgrades ignoring pinned versions]'
+    '*'{-P+,--upgrade-package=}'[Allow upgrades for a specific package]:package:'
+    '*--upgrade-group=[Allow upgrades for all packages in a dependency group]:group:'
+    "${base[@]}"
+  )
+}
+
+_uv_installer_opts() {
+  reply=(
+    '--reinstall[Reinstall all packages regardless of whether already installed]'
+    '*--reinstall-package=[Reinstall a specific package]:package:'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+    '--compile-bytecode[Compile Python files to bytecode after installation]'
+  )
+}
+
+_uv_build_isolation_opts() {
+  reply=(
+    '*'{-C+,--config-setting=}'[Settings to pass to the PEP 517 build backend]:setting:'
+    '*--config-settings-package=[Settings to pass to the PEP 517 build backend for a specific package]:setting:'
+    '--no-build-isolation[Disable isolation when building source distributions]'
+    '*--no-build-isolation-package=[Disable isolation when building source distributions for a specific package]:package:'
+  )
+}
+
+_uv_build_opts() {
+  local -a base
+  _uv_build_isolation_opts
+  base=("${reply[@]}")
+  reply=(
+    "${base[@]}"
+    '--no-build[Do not build source distributions]'
+    '*--no-build-package=[Do not build source distributions for a specific package]:package:'
+    '--no-binary[Do not install pre-built wheels]'
+    '*--no-binary-package=[Do not install pre-built wheels for a specific package]:package:'
+    '--require-build-hashes[Require hashes for all build dependencies]'
+    '--no-require-build-hashes[Do not require hashes for every build dependency]'
+  )
+}
+
+_uv_python_platforms() {
+  local -a platforms
+  platforms=(
+    windows linux macos
+    x86_64-pc-windows-msvc aarch64-pc-windows-msvc i686-pc-windows-msvc
+    x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-apple-darwin
+    aarch64-unknown-linux-gnu aarch64-unknown-linux-musl x86_64-unknown-linux-musl
+    riscv64-unknown-linux
+    x86_64-manylinux2014 x86_64-manylinux_2_17 x86_64-manylinux_2_28
+    x86_64-manylinux_2_31 x86_64-manylinux_2_32 x86_64-manylinux_2_33
+    x86_64-manylinux_2_34 x86_64-manylinux_2_35 x86_64-manylinux_2_36
+    x86_64-manylinux_2_37 x86_64-manylinux_2_38 x86_64-manylinux_2_39
+    x86_64-manylinux_2_40
+    aarch64-manylinux2014 aarch64-manylinux_2_17 aarch64-manylinux_2_28
+    aarch64-manylinux_2_31 aarch64-manylinux_2_32 aarch64-manylinux_2_33
+    aarch64-manylinux_2_34 aarch64-manylinux_2_35 aarch64-manylinux_2_36
+    aarch64-manylinux_2_37 aarch64-manylinux_2_38 aarch64-manylinux_2_39
+    aarch64-manylinux_2_40
+    aarch64-linux-android x86_64-linux-android
+    wasm32-pyodide2024 wasm32-pyodide2025
+    arm64-apple-ios arm64-apple-ios-simulator x86_64-apple-ios-simulator
+  )
+  _wanted platforms expl 'python platform' compadd -a platforms
+}
+
+_uv_torch_backends() {
+  local -a backends
+  backends=(
+    auto cpu
+    cu132 cu130 cu129 cu128 cu126 cu125 cu124 cu123 cu122 cu121 cu120
+    cu118 cu117 cu116 cu115 cu114 cu113 cu112 cu111 cu110
+    cu102 cu101 cu100 cu92 cu91 cu90 cu80
+    rocm7.2 rocm7.1 rocm7.0 rocm6.4 rocm6.3 rocm6.2.4 rocm6.2 rocm6.1 rocm6.0
+    rocm5.7 rocm5.6 rocm5.5 rocm5.4.2 rocm5.4 rocm5.3 rocm5.2 rocm5.1.1
+    rocm4.2 rocm4.1 rocm4.0.1
+    xpu
+  )
+  _wanted backends expl 'PyTorch backend' compadd -a backends
+}
+
+_uv_run_target() {
+  _alternative 'files:script:_files' 'commands:command:_command_names -e'
+}
+
+_uv_commands() {
+  local -a commands
+  commands=(
+    'auth:Manage authentication'
+    'run:Run a command or script'
+    'init:Create a new project'
+    'add:Add dependencies to the project'
+    'remove:Remove dependencies from the project'
+    'version:Read or update the project version'
+    'sync:Update the project environment'
+    'lock:Update the project lockfile'
+    'export:Export the project lockfile to an alternate format'
+    'tree:Display the project dependency tree'
+    'format:Format Python code in the project'
+    'check:Run checks on the project'
+    'audit:Audit the project dependencies'
+    'tool:Run and install commands provided by Python packages'
+    'python:Manage Python versions and installations'
+    'pip:Manage Python packages with a pip-compatible interface'
+    'venv:Create a virtual environment'
+    'build:Build Python packages into source distributions and wheels'
+    'publish:Upload distributions to an index'
+    'workspace:Inspect uv workspaces'
+    'cache:Manage uv cache'
+    'self:Manage the uv executable'
+    'help:Display documentation for a command'
+  )
+  _describe -t commands 'uv command' commands
+}
+
+_uv_auth_commands() {
+  local -a commands
+  commands=(
+    'login:Login to a service'
+    'logout:Logout of a service'
+    'token:Show the authentication token for a service'
+    'dir:Show the path to the uv credentials directory'
+  )
+  _describe -t commands 'uv auth command' commands
+}
+
+_uv_auth() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_auth_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-auth-${line[1]}:"
+      case "$line[1]" in
+        login) _uv_auth_login ;;
+        logout) _uv_auth_logout ;;
+        token) _uv_auth_token ;;
+        dir) _uv_auth_dir ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_auth_login() {
+  local -a reply opts
+  opts=(
+    '(-u --username)'{-u+,--username=}'[The username to use for the service]:username:'
+    '--password=[The password to use for the service]:password:'
+    '(-t --token)'{-t+,--token=}'[The token to use for the service]:token:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:service:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_auth_logout() {
+  local -a reply opts
+  opts=(
+    '(-u --username)'{-u+,--username=}'[The username to logout]:username:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:service:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_auth_token() {
+  local -a reply opts
+  opts=(
+    '(-u --username)'{-u+,--username=}'[The username to lookup]:username:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:service:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_auth_dir() {
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_run() {
+  local -a reply opts
+  opts=(
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--all-extras[Include all optional dependencies]'
+    '*--no-extra=[Exclude the specified optional dependencies]:extra:'
+    '--no-dev[Disable the development dependency group]'
+    '--only-dev[Only include the development dependency group]'
+    '*--group=[Include dependencies from the specified dependency group]:group:'
+    '*--no-group=[Disable the specified dependency group]:group:'
+    '--no-default-groups[Ignore the default dependency groups]'
+    '*--only-group=[Only include dependencies from the specified dependency group]:group:'
+    '--all-groups[Include dependencies from all dependency groups]'
+    '(-m --module)'{-m,--module}'[Run a Python module]'
+    '--no-editable[Install editable dependencies as non-editable]'
+    '*--no-editable-package=[Install the specified editable packages as non-editable]:package:'
+    '--exact[Perform an exact sync removing extraneous packages]'
+    '*--env-file=[Load environment variables from a .env file]:env file:_files'
+    '--no-env-file[Avoid reading environment variables from a .env file]'
+    '*'{-w+,--with=}'[Run with the given packages installed]:package:'
+    '*--with-editable=[Run with the given packages installed in editable mode]:package:_files'
+    '*--with-requirements=[Run with the packages listed in the given files]:requirements file:_files'
+    '--isolated[Run the command in an isolated virtual environment]'
+    '--active[Prefer the active virtual environment over the project virtual environment]'
+    '--no-sync[Avoid syncing the virtual environment]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Run without updating the uv.lock file]'
+    '(-s --script)'{-s,--script}'[Run the given path as a Python script]'
+    '--gui-script[Run the given path as a Python GUI script]'
+    '--all-packages[Run the command with all workspace members installed]'
+    '--package=[Run the command in a specific package in the workspace]:package:'
+    '--no-project[Avoid discovering the project or workspace]'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:command or script:_uv_run_target' '*:argument:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_init() {
+  local -a reply opts
+  opts=(
+    '--name=[The name of the project]:name:'
+    '--bare[Only create a pyproject.toml]'
+    '--package[Set up the project to be built as a Python package]'
+    '--no-package[Do not set up the project to be built as a Python package]'
+    '--app[Create a project for an application]'
+    '--lib[Create a project for a library]'
+    '--script[Create a script]'
+    '--description=[Set the project description]:description:'
+    '--no-description[Disable the description for the project]'
+    '--vcs=[Initialize a version control system for the project]:vcs:(git none)'
+    '--build-backend=[Initialize a build-backend of choice for the project]:backend:(uv hatch flit pdm poetry setuptools maturin scikit)'
+    '--no-readme[Do not create a README.md file]'
+    '--author-from=[Fill in the authors field in pyproject.toml]:source:(auto git none)'
+    '--no-pin-python[Do not create a .python-version file for the project]'
+    '--no-workspace[Avoid discovering a workspace and create a standalone project]'
+  )
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:path:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_add() {
+  local -a reply opts
+  opts=(
+    '*'{-r+,--requirements=}'[Add the packages listed in the given files]:requirements file:_files'
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '(-m --marker)'{-m+,--marker=}'[Apply this marker to all added packages]:marker:'
+    '--dev[Add the requirements to the development dependency group]'
+    '--optional=[Add requirements to optional dependencies for the specified extra]:extra:'
+    '--group=[Add requirements to the specified dependency group]:group:'
+    '--editable[Add the requirements as editable]'
+    '--raw[Add a dependency as provided]'
+    '--bounds=[Version specifier kind to use when adding dependencies]:bounds:(lower major minor exact)'
+    '--rev=[Commit to use when adding a dependency from Git]:rev:'
+    '--tag=[Tag to use when adding a dependency from Git]:tag:'
+    '--branch=[Branch to use when adding a dependency from Git]:branch:'
+    '--lfs[Use Git LFS when adding a dependency from Git]'
+    '*--extra=[Extras to enable for the dependency]:extra:'
+    '--no-sync[Avoid syncing the virtual environment]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Add dependencies without re-locking the project]'
+    '--active[Prefer the active virtual environment over the project virtual environment]'
+    '--package=[Add the dependency to a specific package in the workspace]:package:'
+    '--script=[Add the dependency to the specified Python script]:script:_files'
+    '--workspace[Add the dependency as a workspace member]'
+    '--no-workspace[Do not add the dependency as a workspace member]'
+    '--no-install-project[Do not install the current project]'
+    '--no-install-workspace[Do not install any workspace members]'
+    '--no-install-local[Do not install local path dependencies]'
+    '*--no-install-package=[Do not install the given packages]:package:'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_remove() {
+  local -a reply opts
+  opts=(
+    '--dev[Remove packages from the development dependency group]'
+    '--optional=[Remove packages from optional dependencies for the specified extra]:extra:'
+    '--group=[Remove packages from the specified dependency group]:group:'
+    '--no-sync[Avoid syncing the virtual environment after re-locking]'
+    '--active[Prefer the active virtual environment over the project virtual environment]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Remove dependencies without re-locking the project]'
+    '--package=[Remove dependencies from a specific package in the workspace]:package:'
+    '--script=[Remove dependency from the specified Python script]:script:_files'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_version() {
+  local -a reply opts
+  opts=(
+    '*--bump=[Increment the project version]:bump:(major minor patch stable alpha beta rc post dev)'
+    '--short[Only print the version]'
+    '--output-format=[Select the output format]:format:(text json)'
+    '--dry-run[Perform a dry run without modifying files]'
+    '--no-sync[Avoid syncing the virtual environment]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Update version without re-locking the project]'
+    '--package=[Read or update the version of a specific package in the workspace]:package:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('::version:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_sync() {
+  local -a reply opts
+  opts=(
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--output-format=[Select the output format]:format:(text json)'
+    '--all-extras[Include all optional dependencies]'
+    '*--no-extra=[Exclude the specified optional dependencies]:extra:'
+    '--no-dev[Disable the development dependency group]'
+    '--only-dev[Only include the development dependency group]'
+    '*--group=[Include dependencies from the specified dependency group]:group:'
+    '*--no-group=[Disable the specified dependency group]:group:'
+    '--no-default-groups[Ignore the default dependency groups]'
+    '*--only-group=[Only include dependencies from the specified dependency group]:group:'
+    '--all-groups[Include dependencies from all dependency groups]'
+    '--no-editable[Install editable dependencies as non-editable]'
+    '*--no-editable-package=[Install the specified editable packages as non-editable]:package:'
+    '--inexact[Do not remove extraneous packages present in the environment]'
+    '--active[Sync dependencies to the active virtual environment]'
+    '--no-install-project[Do not install the current project]'
+    '--no-install-workspace[Do not install any workspace members]'
+    '--no-install-local[Do not install local path dependencies]'
+    '*--no-install-package=[Do not install the given packages]:package:'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Sync without updating the uv.lock file]'
+    '--dry-run[Perform a dry run without writing the lockfile or modifying the environment]'
+    '--all-packages[Sync all packages in the workspace]'
+    '*--package=[Sync for specific packages in the workspace]:package:'
+    '--script=[Sync the environment for a Python script]:script:_files'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '--check[Check if the Python environment is synchronized with the project]'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_lock() {
+  local -a reply opts
+  opts=(
+    '--check[Check if the lockfile is up-to-date]'
+    '--check-exists[Assert that a uv.lock exists without checking if it is up-to-date]'
+    '--dry-run[Perform a dry run without writing the lockfile]'
+    '--script=[Lock the specified Python script]:script:_files'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_export() {
+  local -a reply opts
+  opts=(
+    '--format=[Format to which uv.lock should be exported]:format:(requirements.txt pylock.toml cyclonedx1.5)'
+    '--all-packages[Export the entire workspace]'
+    '*--package=[Export dependencies for specific packages in the workspace]:package:'
+    '*--prune=[Prune the given package from the dependency tree]:package:'
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--all-extras[Include all optional dependencies]'
+    '*--no-extra=[Exclude the specified optional dependencies]:extra:'
+    '--no-dev[Disable the development dependency group]'
+    '--only-dev[Only include the development dependency group]'
+    '*--group=[Include dependencies from the specified dependency group]:group:'
+    '*--no-group=[Disable the specified dependency group]:group:'
+    '--no-default-groups[Ignore the default dependency groups]'
+    '*--only-group=[Only include dependencies from the specified dependency group]:group:'
+    '--all-groups[Include dependencies from all dependency groups]'
+    '--no-annotate[Exclude comment annotations indicating the source of each package]'
+    '--no-header[Exclude the comment header at the top of the generated output file]'
+    '--emit-index-url[Include --index-url and --extra-index-url entries in the output file]'
+    '--emit-find-links[Include --find-links entries in the output file]'
+    '--no-editable[Export editable dependencies as non-editable]'
+    '*--no-editable-package=[Export the specified editable packages as non-editable]:package:'
+    '--no-hashes[Omit hashes in the generated output]'
+    '(-o --output-file)'{-o+,--output-file=}'[Write exported requirements to the given file]:output file:_files'
+    '--no-emit-project[Do not emit the current project]'
+    '--no-emit-workspace[Do not emit any workspace members]'
+    '--no-emit-local[Do not include local path dependencies in the exported requirements]'
+    '*--no-emit-package=[Do not emit the given packages]:package:'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Do not update uv.lock before exporting]'
+    '--script=[Export dependencies for the specified PEP 723 Python script]:script:_files'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tree() {
+  local -a reply opts
+  opts=(
+    '--universal[Show a platform-independent dependency tree]'
+    '--format=[Format in which to display the dependency graph]:format:(text json)'
+    '(-d --depth)'{-d+,--depth=}'[Maximum display depth of the dependency tree]:depth:'
+    '*--prune=[Prune the given package from the display of the dependency tree]:package:'
+    '*--package=[Display only the specified packages]:package:'
+    '--no-dedupe[Do not de-duplicate repeated dependencies]'
+    '--invert[Show reverse dependencies for the given package]'
+    '--outdated[Show the latest available version of each package in the tree]'
+    '--show-sizes[Show compressed wheel sizes for packages in the tree]'
+    '--no-dev[Disable the development dependency group]'
+    '--only-dev[Only include the development dependency group]'
+    '*--group=[Include dependencies from the specified dependency group]:group:'
+    '*--no-group=[Disable the specified dependency group]:group:'
+    '--no-default-groups[Ignore the default dependency groups]'
+    '*--only-group=[Only include dependencies from the specified dependency group]:group:'
+    '--all-groups[Include dependencies from all dependency groups]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Display requirements without locking the project]'
+    '--script=[Show dependency tree for the specified PEP 723 Python script]:script:_files'
+    '--python-version=[Python version to use when filtering the tree]:version:'
+    '--python-platform=[Platform to use when filtering the tree]:platform:_uv_python_platforms'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+  )
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_format() {
+  local -a reply opts
+  opts=(
+    '--check[Check if files are formatted without applying changes]'
+    '--diff[Show a diff of formatting changes without applying them]'
+    '--version=[The version of Ruff to use for formatting]:version:'
+    '--exclude-newer=[Limit candidate Ruff versions to those released prior to the given date]:date:'
+    '--no-project[Avoid discovering a project or workspace]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:extra argument:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_check() {
+  local -a reply opts
+  opts=(
+    '--fix[Apply safe fixes to resolve type-checking errors]'
+    '--all-packages[Check all packages in the workspace]'
+    '*--package=[Check specific packages in the workspace]:package:'
+    '--script=[Run checks for the specified PEP 723 Python script]:script:_files'
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--all-extras[Include all optional dependencies]'
+    '*--no-extra=[Exclude the specified optional dependencies]:extra:'
+    '--no-dev[Disable the development dependency group]'
+    '--only-dev[Only include the development dependency group]'
+    '*--group=[Include dependencies from the specified dependency group]:group:'
+    '*--no-group=[Disable the specified dependency group]:group:'
+    '--no-default-groups[Ignore the default dependency groups]'
+    '*--only-group=[Only include dependencies from the specified dependency group]:group:'
+    '--all-groups[Include dependencies from all dependency groups]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Sync without updating the uv.lock file]'
+    '--no-sync[Avoid syncing the virtual environment]'
+    '--no-install-project[Do not install the current project]'
+    '--isolated[Run checks without mutating project state]'
+    '(-p --python)'{-p+,--python=}'[Python interpreter to use for the project environment]:python:'
+    '--ty-version=[The version of ty to use for type checking]:version:'
+    '--no-project[Avoid discovering a project or workspace]'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_audit() {
+  local -a reply opts
+  opts=(
+    '*--no-extra=[Do not audit the specified optional dependencies]:extra:'
+    '--no-dev[Do not audit the development dependency group]'
+    '*--no-group=[Do not audit the specified dependency group]:group:'
+    '--no-default-groups[Do not audit dependency groups unless explicitly requested]'
+    '*--only-group=[Only audit dependencies from the specified dependency group]:group:'
+    '--only-dev[Only audit the development dependency group]'
+    '--locked[Assert that uv.lock will remain unchanged]'
+    '--frozen[Audit requirements without locking the project]'
+    '--output-format=[Select the output format]:format:(text json sarif)'
+    '*--ignore=[Ignore a vulnerability by ID]:id:'
+    '*--ignore-until-fixed=[Ignore a vulnerability by ID while no fix is available]:id:'
+    '--service-format=[Service format to use for vulnerability lookups]:format:(osv)'
+    '--service-url=[URL to vulnerability service API endpoint]:url:'
+    '--script=[Audit the specified PEP 723 Python script]:script:_files'
+    '--python-version=[Python version to use when auditing]:version:'
+    '--python-platform=[Platform to use when auditing]:platform:_uv_python_platforms'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+  )
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts_base; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_commands() {
+  local -a commands
+  commands=(
+    'run:Run a command provided by a Python package'
+    'install:Install commands provided by a Python package'
+    'upgrade:Upgrade installed tools'
+    'list:List installed tools'
+    'audit:Audit installed tools and their dependencies'
+    'uninstall:Uninstall a tool'
+    'update-shell:Ensure that the tool executable directory is on the PATH'
+    'dir:Show the path to the uv tools directory'
+  )
+  _describe -t commands 'uv tool command' commands
+}
+
+_uv_tool() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_tool_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-tool-${line[1]}:"
+      case "$line[1]" in
+        run) _uv_tool_run ;;
+        install) _uv_tool_install ;;
+        upgrade) _uv_tool_upgrade ;;
+        list) _uv_tool_list ;;
+        audit) _uv_tool_audit ;;
+        uninstall) _uv_tool_uninstall ;;
+        update-shell) _uv_tool_update_shell ;;
+        dir) _uv_tool_dir ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_tool_run() {
+  local -a reply opts
+  opts=(
+    '--from=[Use the given package to provide the command]:package:'
+    '*'{-w+,--with=}'[Run with the given packages installed]:package:'
+    '*--with-editable=[Run with the given packages installed in editable mode]:package:_files'
+    '*--with-requirements=[Run with the packages listed in the given files]:requirements file:_files'
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '*'{-b+,--build-constraints=}'[Constrain build dependencies using the given requirements files]:constraints file:_files'
+    '*--overrides=[Override versions using the given requirements files]:overrides file:_files'
+    '--isolated[Run the tool in an isolated virtual environment]'
+    '*--env-file=[Load environment variables from a .env file]:env file:_files'
+    '--no-env-file[Avoid reading environment variables from a .env file]'
+    '--lfs[Use Git LFS when adding a dependency from Git]'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '--torch-backend=[Backend to use when fetching packages in the PyTorch ecosystem]:backend:_uv_torch_backends'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:command:_command_names -e' '*:argument:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_install() {
+  local -a reply opts
+  opts=(
+    '*'{-w+,--with=}'[Include additional requirements]:package:'
+    '*--with-requirements=[Run with the packages listed in the given files]:requirements file:_files'
+    '(-e --editable)'{-e,--editable}'[Install the target package in editable mode]'
+    '*--with-editable=[Include the given packages in editable mode]:package:_files'
+    '*--with-executables-from=[Install executables from the following packages]:package:'
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '*--overrides=[Override versions using the given requirements files]:overrides file:_files'
+    '*--excludes=[Exclude packages from resolution using the given requirements files]:excludes file:_files'
+    '*'{-b+,--build-constraints=}'[Constrain build dependencies using the given requirements files]:constraints file:_files'
+    '--force[Force installation of the tool]'
+    '--lfs[Use Git LFS when adding a dependency from Git]'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '--torch-backend=[Backend to use when fetching packages in the PyTorch ecosystem]:backend:_uv_torch_backends'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:package:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_upgrade() {
+  local -a reply opts
+  opts=(
+    '--all[Upgrade all tools]'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '*--config-setting-package=[Settings to pass to the PEP 517 build backend for a specific package]:setting:'
+  )
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_resolver_base_opts; opts+=("${reply[@]}")
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:tool name:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_list() {
+  local -a reply opts
+  opts=(
+    '--show-paths[Display the path to each tool environment and installed executable]'
+    '--show-version-specifiers[Display version specifiers used to install each tool]'
+    '--show-with[Display additional requirements installed with each tool]'
+    '--show-extras[Display extra requirements installed with each tool]'
+    '--show-python[Display the Python version associated with each tool]'
+    '--outdated[List outdated tools]'
+    '--exclude-newer=[Limit candidate packages to those uploaded prior to the given date]:date:'
+    '*--exclude-newer-package=[Limit candidate packages for specific packages to those uploaded prior to the given date]:package:'
+    '--managed-python[Require use of uv-managed Python versions]'
+    '--no-managed-python[Disable use of uv-managed Python versions]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_audit() {
+  local -a reply opts
+  opts=(
+    '--all[Audit all installed tools]'
+    '--output-format=[Select the output format]:format:(text json sarif)'
+    '*--ignore=[Ignore a vulnerability by ID]:id:'
+    '*--ignore-until-fixed=[Ignore a vulnerability by ID while no fix is available]:id:'
+    '--service-format=[Service format to use for vulnerability lookups]:format:(osv)'
+    '--service-url=[URL to vulnerability service API endpoint]:url:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts_base; opts+=("${reply[@]}")
+  opts+=('*:tool name:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_uninstall() {
+  local -a reply opts
+  opts=(
+    '--all[Uninstall all tools]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:tool name:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_update_shell() {
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_tool_dir() {
+  local -a reply opts
+  opts=(
+    '--bin[Show the directory into which uv tool installs executables]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_commands() {
+  local -a commands
+  commands=(
+    'list:List the available Python installations'
+    'install:Download and install Python versions'
+    'upgrade:Upgrade installed Python versions'
+    'find:Search for a Python installation'
+    'pin:Pin to a specific Python version'
+    'dir:Show the uv Python installation directory'
+    'uninstall:Uninstall Python versions'
+    'update-shell:Ensure that the Python executable directory is on the PATH'
+  )
+  _describe -t commands 'uv python command' commands
+}
+
+_uv_python() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_python_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-python-${line[1]}:"
+      case "$line[1]" in
+        list) _uv_python_list ;;
+        install) _uv_python_install ;;
+        upgrade) _uv_python_upgrade ;;
+        find) _uv_python_find ;;
+        pin) _uv_python_pin ;;
+        dir) _uv_python_dir ;;
+        uninstall) _uv_python_uninstall ;;
+        update-shell) _uv_python_update_shell ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_python_list() {
+  local -a reply opts
+  opts=(
+    '--all-versions[List all Python versions including old patch versions]'
+    '--all-platforms[List Python downloads for all platforms]'
+    '--all-arches[List Python downloads for all architectures]'
+    '--only-installed[Only show installed Python versions]'
+    '--only-downloads[Only show available Python downloads]'
+    '--show-urls[Show the URLs of available Python downloads]'
+    '--output-format=[Select the output format]:format:(text json)'
+    '--python-downloads-json-url=[URL pointing to JSON of custom Python installations]:url:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:request:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_install() {
+  local -a reply opts
+  opts=(
+    '(-i --install-dir)'{-i+,--install-dir=}'[Directory to store the Python installation in]:directory:_files -/'
+    '--no-bin[Do not install a Python executable into the bin directory]'
+    '--no-registry[Do not register the Python installation in the Windows registry]'
+    '--mirror=[URL to use as the source for downloading Python installations]:url:'
+    '--pypy-mirror=[URL to use as the source for downloading PyPy installations]:url:'
+    '--graalpy-mirror=[URL to use as the source for downloading GraalPy installations]:url:'
+    '--pyodide-mirror=[URL to use as the source for downloading Pyodide installations]:url:'
+    '--python-downloads-json-url=[URL pointing to JSON of custom Python installations]:url:'
+    '(-r --reinstall)'{-r,--reinstall}'[Reinstall the requested Python version if already installed]'
+    '(-f --force)'{-f,--force}'[Replace existing Python executables during installation]'
+    '(-U --upgrade)'{-U,--upgrade}'[Upgrade existing Python installations to the latest patch version]'
+    '--default[Use as the default Python version]'
+    '--compile-bytecode[Compile the Python standard library to bytecode after installation]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:target:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_upgrade() {
+  local -a reply opts
+  opts=(
+    '(-i --install-dir)'{-i+,--install-dir=}'[Directory where Python installations are stored]:directory:_files -/'
+    '--mirror=[URL to use as the source for downloading Python installations]:url:'
+    '--pypy-mirror=[URL to use as the source for downloading PyPy installations]:url:'
+    '--graalpy-mirror=[URL to use as the source for downloading GraalPy installations]:url:'
+    '--pyodide-mirror=[URL to use as the source for downloading Pyodide installations]:url:'
+    '(-r --reinstall)'{-r,--reinstall}'[Reinstall the latest Python patch if already installed]'
+    '--python-downloads-json-url=[URL pointing to JSON of custom Python installations]:url:'
+    '--compile-bytecode[Compile the Python standard library to bytecode after installation]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:target:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_find() {
+  local -a reply opts
+  opts=(
+    '--no-project[Avoid discovering a project or workspace]'
+    '--system[Only find system Python interpreters]'
+    '--script=[Find the environment for a Python script]:script:_files'
+    '--show-version[Show the Python version instead of the path to the interpreter]'
+    '--resolve-links[Resolve symlinks in the output path]'
+    '--python-downloads-json-url=[URL pointing to JSON of custom Python installations]:url:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:request:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_pin() {
+  local -a reply opts
+  opts=(
+    '--resolved[Write the resolved Python interpreter path instead of the request]'
+    '--no-project[Avoid validating the Python pin against the project or workspace]'
+    '--global[Update the global Python version pin]'
+    '--rm[Remove the Python version pin]'
+    '--python-downloads-json-url=[URL pointing to JSON of custom Python installations]:url:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:request:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_dir() {
+  local -a reply opts
+  opts=(
+    '--bin[Show the directory into which uv python installs Python executables]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_uninstall() {
+  local -a reply opts
+  opts=(
+    '(-i --install-dir)'{-i+,--install-dir=}'[Directory where the Python was installed]:directory:_files -/'
+    '--all[Uninstall all managed Python versions]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:target:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_python_update_shell() {
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_commands() {
+  local -a commands
+  commands=(
+    'compile:Compile a requirements.in file to a requirements.txt or pylock.toml file'
+    'sync:Sync an environment with a requirements.txt or pylock.toml file'
+    'install:Install packages into an environment'
+    'uninstall:Uninstall packages from an environment'
+    'freeze:List packages installed in an environment in requirements format'
+    'list:List packages installed in an environment in tabular format'
+    'show:Show information about one or more installed packages'
+    'tree:Display the dependency tree for an environment'
+    'check:Verify installed packages have compatible dependencies'
+  )
+  _describe -t commands 'uv pip command' commands
+}
+
+_uv_pip() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  opts=(
+    '--cert=[Path to a PEM-encoded CA certificate bundle]:file:_files'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_pip_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-pip-${line[1]}:"
+      case "$line[1]" in
+        compile) _uv_pip_compile ;;
+        sync) _uv_pip_sync ;;
+        install) _uv_pip_install ;;
+        uninstall) _uv_pip_uninstall ;;
+        freeze) _uv_pip_freeze ;;
+        list) _uv_pip_list ;;
+        show) _uv_pip_show ;;
+        tree) _uv_pip_tree ;;
+        check) _uv_pip_check ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_pip_compile() {
+  local -a reply opts
+  opts=(
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '*--overrides=[Override versions using the given requirements files]:overrides file:_files'
+    '*--excludes=[Exclude packages from resolution using the given requirements files]:excludes file:_files'
+    '*'{-b+,--build-constraints=}'[Constrain build dependencies using the given requirements files]:constraints file:_files'
+    '--require-build-hashes[Require hashes for all build dependencies]'
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--all-extras[Include all optional dependencies]'
+    '*--group=[Install the specified dependency group from pyproject.toml]:group:'
+    '--cert=[Path to a PEM-encoded CA certificate bundle]:file:_files'
+    '--no-deps[Ignore package dependencies]'
+    '(-o --output-file)'{-o+,--output-file=}'[Write compiled requirements to the given file]:output file:_files'
+    '--format=[Format in which the resolution should be output]:format:(requirements.txt pylock.toml)'
+    '--no-strip-extras[Include extras in the output file]'
+    '--no-strip-markers[Include environment markers in the output file]'
+    '--no-annotate[Exclude comment annotations indicating the source of each package]'
+    '--no-header[Exclude the comment header at the top of the generated output file]'
+    '--annotation-style=[Style of annotation comments included in the output file]:style:(line split)'
+    '--custom-compile-command=[Header comment to include at the top of the output file]:command:'
+    '--system[Install packages into the system Python environment]'
+    '--generate-hashes[Include distribution hashes in the output file]'
+    '--no-build[Do not build source distributions]'
+    '*--no-binary=[Do not install pre-built wheels for specified packages]:package:'
+    '*--only-binary=[Only use pre-built wheels for specified packages]:package:'
+    '--python-version=[Python version used for resolution]:version:'
+    '--python-platform=[Platform for which requirements should be resolved]:platform:_uv_python_platforms'
+    '--universal[Perform a universal resolution]'
+    '*--no-emit-package=[Omit specified package from the output resolution]:package:'
+    '--emit-index-url[Include --index-url and --extra-index-url entries in the output file]'
+    '--emit-find-links[Include --find-links entries in the output file]'
+    '--emit-build-options[Include --no-binary and --only-binary entries in the output file]'
+    '--emit-index-annotation[Include comment annotations indicating the index used]'
+    '--torch-backend=[Backend to use when fetching packages in the PyTorch ecosystem]:backend:_uv_torch_backends'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_build_isolation_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:source file:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_sync() {
+  local -a reply opts
+  opts=(
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '*'{-b+,--build-constraints=}'[Constrain build dependencies using the given requirements files]:constraints file:_files'
+    '--require-hashes[Require a matching hash for each requirement]'
+    '--no-verify-hashes[Disable validation of hashes in the requirements file]'
+    '--system[Install packages into the system Python environment]'
+    '--break-system-packages[Allow uv to modify an EXTERNALLY-MANAGED Python installation]'
+    '--target=[Install packages into the specified directory]:directory:_files -/'
+    '--prefix=[Install packages into lib, bin, and other top-level folders under the specified directory]:directory:_files -/'
+    '--dry-run[Perform a dry run without modifying the environment]'
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--no-deps[Ignore package dependencies]'
+    '--no-build[Do not build source distributions]'
+    '*--no-binary=[Do not install pre-built wheels for specified packages]:package:'
+    '*--only-binary=[Only use pre-built wheels for specified packages]:package:'
+    '--python-version=[Python version used for syncing]:version:'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '--torch-backend=[Backend to use when fetching packages in the PyTorch ecosystem]:backend:_uv_torch_backends'
+    '--cert=[Path to a PEM-encoded CA certificate bundle]:file:_files'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_isolation_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:requirements file:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_install() {
+  local -a reply opts
+  opts=(
+    '*'{-r+,--requirement=}'[Install packages listed in the given requirements files]:requirements file:_files'
+    '*'{-e+,--editable=}'[Install the editable package based on the provided local file path]:path:_files'
+    '*'{-c+,--constraints=}'[Constrain versions using the given requirements files]:constraints file:_files'
+    '*--overrides=[Override versions using the given requirements files]:overrides file:_files'
+    '*--excludes=[Exclude packages from resolution using the given requirements files]:excludes file:_files'
+    '*'{-b+,--build-constraints=}'[Constrain build dependencies using the given requirements files]:constraints file:_files'
+    '*--extra=[Include optional dependencies from the specified extra name]:extra:'
+    '--all-extras[Include all optional dependencies]'
+    '*--group=[Install the specified dependency group from pyproject.toml]:group:'
+    '--no-deps[Ignore package dependencies]'
+    '--require-hashes[Require a matching hash for each requirement]'
+    '--no-verify-hashes[Disable validation of hashes in the requirements file]'
+    '--system[Install packages into the system Python environment]'
+    '--break-system-packages[Allow uv to modify an EXTERNALLY-MANAGED Python installation]'
+    '--target=[Install packages into the specified directory]:directory:_files -/'
+    '--prefix=[Install packages into lib, bin, and other top-level folders under the specified directory]:directory:_files -/'
+    '--dry-run[Perform a dry run without modifying the environment]'
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--exact[Perform an exact sync removing extraneous packages]'
+    '--no-build[Do not build source distributions]'
+    '*--no-binary=[Do not install pre-built wheels for specified packages]:package:'
+    '*--only-binary=[Only use pre-built wheels for specified packages]:package:'
+    '--python-version=[Python version used for installation]:version:'
+    '--python-platform=[Platform for which requirements should be installed]:platform:_uv_python_platforms'
+    '--torch-backend=[Backend to use when fetching packages in the PyTorch ecosystem]:backend:_uv_torch_backends'
+    '--cert=[Path to a PEM-encoded CA certificate bundle]:file:_files'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_installer_opts; opts+=("${reply[@]}")
+  _uv_build_isolation_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_uninstall() {
+  local -a reply opts
+  opts=(
+    '*'{-r+,--requirement=}'[Uninstall packages listed in the given requirements files]:requirements file:_files'
+    '--system[Uninstall packages from the system Python environment]'
+    '--break-system-packages[Allow uv to modify an EXTERNALLY-MANAGED Python installation]'
+    '--target=[Uninstall packages from the specified directory]:directory:_files -/'
+    '--prefix=[Uninstall packages from the specified prefix directory]:directory:_files -/'
+    '--dry-run[Perform a dry run without modifying the environment]'
+    '--keyring-provider=[Attempt to use keyring for authentication]:provider:(disabled subprocess)'
+    '--cert=[Path to a PEM-encoded CA certificate bundle]:file:_files'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_freeze() {
+  local -a reply opts
+  opts=(
+    '--exclude-editable[Exclude any editable packages from output]'
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--system[List packages from the system Python environment]'
+    '--paths[Include the path to each package]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_list() {
+  local -a reply opts
+  opts=(
+    '(-e --editable)'{-e,--editable}'[Only include editable projects]'
+    '--exclude-editable[Exclude any editable packages from output]'
+    '*--exclude=[Exclude the specified packages from the output]:package:'
+    '--format=[Select the output format]:format:(columns freeze json)'
+    '--outdated[List outdated packages]'
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--system[List packages from the system Python environment]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_show() {
+  local -a reply opts
+  opts=(
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--system[Show packages from the system Python environment]'
+    '(-f --files)'{-f,--files}'[Show the full list of installed files for each package]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_tree() {
+  local -a reply opts
+  opts=(
+    '(-d --depth)'{-d+,--depth=}'[Maximum display depth of the dependency tree]:depth:'
+    '*--prune=[Prune the given package from the display of the dependency tree]:package:'
+    '*--package=[Display only the specified packages]:package:'
+    '--no-dedupe[Do not de-duplicate repeated dependencies]'
+    '--invert[Show reverse dependencies for the given package]'
+    '--outdated[Show the latest available version of each package in the tree]'
+    '--show-version-specifiers[Show the version specifiers for each package]'
+    '--strict[Validate the Python environment to detect packages with missing dependencies]'
+    '--system[Show dependency tree for the system Python environment]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_pip_check() {
+  local -a reply opts
+  opts=(
+    '--system[Check the system Python environment]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_venv() {
+  local -a reply opts
+  opts=(
+    '--seed[Install seed packages into the virtual environment]'
+    '--allow-existing[Preserve any existing files or directories at the target path]'
+    '--clear[Remove any existing files or directories at the target path]'
+    '--relocatable[Make the virtual environment relocatable]'
+    '--prompt=[Provide an alternative prompt prefix for the virtual environment]:prompt:'
+    '--system-site-packages[Give the virtual environment access to the system site-packages directory]'
+    '--link-mode=[Method to use when installing packages from the global cache]:link mode:(clone copy hardlink symlink)'
+    '--no-project[Avoid discovering a project or workspace]'
+    '--no-workspace[Avoid discovering a workspace]'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:path:_files -/')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_build() {
+  local -a reply opts
+  opts=(
+    '--sdist[Build a source distribution]'
+    '--wheel[Build a binary distribution]'
+    '--all-packages[Build all packages in the workspace]'
+    '--package=[Build a specific package in the workspace]:package:'
+    '(-o --out-dir)'{-o+,--out-dir=}'[The output directory to which distributions should be written]:directory:_files -/'
+    '--no-build-logs[Hide logs from the build backend]'
+    '--clear[Remove existing distributions in the output directory before building]'
+    '--force-pep517[Always build through PEP 517]'
+    '--list[List the files that would be included in the distribution]'
+    '--no-create-gitignore[Do not create a .gitignore file in the output directory]'
+  )
+  _uv_index_opts; opts+=("${reply[@]}")
+  _uv_resolver_opts; opts+=("${reply[@]}")
+  _uv_build_opts; opts+=("${reply[@]}")
+  _uv_cache_refresh_opts; opts+=("${reply[@]}")
+  _uv_python_interpreter_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:source:_files -/')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_publish() {
+  local -a reply opts
+  opts=(
+    '--publish-url=[The URL of the upload endpoint]:url:'
+    '--index=[The name of an index in the configuration to use for publishing]:index:'
+    '(-u --username)'{-u+,--username=}'[The username for the upload]:username:'
+    '(-p --password)'{-p+,--password=}'[The password for the upload]:password:'
+    '(-t --token)'{-t+,--token=}'[The token for the upload]:token:'
+    '--trusted-publishing=[Configure trusted publishing]:mode:(automatic always never)'
+    '--keyring-provider=[Attempt to use keyring for authentication]:provider:(disabled subprocess)'
+    '--check-url=[Check an index URL for existing files to skip already uploaded distributions]:url:'
+    '--dry-run[Perform a dry run without uploading files]'
+    '--no-attestations[Do not generate or upload PEP 740 attestations]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:distribution:_files')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_workspace_commands() {
+  local -a commands
+  commands=(
+    'metadata:View metadata about the current workspace'
+    'dir:Show the path to the workspace directory'
+    'list:List the members of the workspace'
+  )
+  _describe -t commands 'uv workspace command' commands
+}
+
+_uv_workspace() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_workspace_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-workspace-${line[1]}:"
+      case "$line[1]" in
+        metadata) _uv_workspace_metadata ;;
+        dir) _uv_workspace_dir ;;
+        list) _uv_workspace_list ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_workspace_metadata() {
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_workspace_dir() {
+  local -a reply opts
+  opts=(
+    '--package=[Show the directory for a specific package in the workspace]:package:'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_workspace_list() {
+  local -a reply opts
+  opts=(
+    '--paths[Display the path to each workspace member]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_cache_commands() {
+  local -a commands
+  commands=(
+    'clean:Clear the cache removing all entries or those linked to specific packages'
+    'prune:Prune all unreachable objects from the cache'
+    'dir:Show the cache directory'
+    'size:Show the cache size'
+  )
+  _describe -t commands 'uv cache command' commands
+}
+
+_uv_cache() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_cache_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-cache-${line[1]}:"
+      case "$line[1]" in
+        clean) _uv_cache_clean ;;
+        prune) _uv_cache_prune ;;
+        dir) _uv_cache_dir ;;
+        size) _uv_cache_size ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_cache_clean() {
+  local -a reply opts
+  opts=(
+    '--force[Force removal of the cache even if locked]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('*:package:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_cache_prune() {
+  local -a reply opts
+  opts=(
+    '--ci[Optimize the cache for persistence in a continuous integration environment]'
+    '--force[Force pruning of the cache even if locked]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_cache_dir() {
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_cache_size() {
+  local -a reply opts
+  opts=(
+    '(-H --human)'{-H,--human}'[Format the size in human-readable units]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_self_commands() {
+  local -a commands
+  commands=(
+    'update:Update uv'
+    'version:Display the uv version'
+  )
+  _describe -t commands 'uv self command' commands
+}
+
+_uv_self() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1: :_uv_self_commands' '*:: :->args')
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-self-${line[1]}:"
+      case "$line[1]" in
+        update) _uv_self_update ;;
+        version) _uv_self_version ;;
+      esac
+      ;;
+  esac
+}
+
+_uv_self_update() {
+  local -a reply opts
+  opts=(
+    '--token=[A GitHub token for authentication]:token:'
+    '--dry-run[Run without performing the update]'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=('1:target version:')
+  _arguments -S "${opts[@]}"
+}
+
+_uv_self_version() {
+  local -a reply opts
+  opts=(
+    '--short[Only print the version]'
+    '--output-format=[Select the output format]:format:(text json)'
+  )
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  _arguments -S "${opts[@]}"
+}
+
+_uv_help() {
+  local -a reply opts
+  opts=(
+    '--no-pager[Disable pager when printing help]'
+    '*:command:_uv_commands'
+  )
+  _arguments -S "${opts[@]}"
+}
+
+_uv() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply opts
+  _uv_cache_opts; opts+=("${reply[@]}")
+  _uv_python_opts; opts+=("${reply[@]}")
+  _uv_global_opts; opts+=("${reply[@]}")
+  opts+=(
+    '(-V --version)'{-V,--version}'[Display the uv version]'
+    '1: :_uv_commands'
+    '*:: :->args'
+  )
+  _arguments -C -S "${opts[@]}"
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:uv-${line[1]}:"
+      case "$line[1]" in
+        auth) _uv_auth ;;
+        run) _uv_run ;;
+        init) _uv_init ;;
+        add) _uv_add ;;
+        remove) _uv_remove ;;
+        version) _uv_version ;;
+        sync) _uv_sync ;;
+        lock) _uv_lock ;;
+        export) _uv_export ;;
+        tree) _uv_tree ;;
+        format) _uv_format ;;
+        check) _uv_check ;;
+        audit) _uv_audit ;;
+        tool) _uv_tool ;;
+        python) _uv_python ;;
+        pip) _uv_pip ;;
+        venv) _uv_venv ;;
+        build) _uv_build ;;
+        publish) _uv_publish ;;
+        workspace) _uv_workspace ;;
+        cache) _uv_cache ;;
+        self) _uv_self ;;
+        help) _uv_help ;;
+      esac
+      ;;
+  esac
+}
+
+_uv "$@"
+

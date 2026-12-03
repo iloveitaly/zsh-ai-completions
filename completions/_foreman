@@ -1,34 +1,139 @@
 #compdef foreman
 
-function _foreman {
+_foreman_commands() {
+  local -a commands=(
+    'check:Validate application Procfile'
+    'export:Export the application to another process management format'
+    'help:Describe available commands or one specific command'
+    'run:Run a command using application environment'
+    'start:Start the application or a specific process'
+    'version:Display Foreman gem version'
+  )
+  _describe -t commands 'foreman command' commands
+}
+
+_foreman_processes() {
+  local procfile root line
+  local -a processes match mbegin mend
+
+  root="${opt_args[-d]:-${opt_args[--root]:-$parent_root}}"
+  procfile="${opt_args[-f]:-${opt_args[--procfile]:-$parent_procfile}}"
+
+  if [[ -z "$procfile" ]]; then
+    if [[ -n "$root" ]]; then
+      procfile="${root%/}/Procfile"
+    else
+      procfile="Procfile"
+    fi
+  fi
+
+  if [[ -r "$procfile" ]]; then
+    while IFS= read -r line; do
+      if [[ "$line" =~ '^[[:space:]]*([A-Za-z0-9_-]+)[[:space:]]*:' ]]; then
+        processes+=("$match[1]")
+      fi
+    done < "$procfile"
+  fi
+
+  if (( ${#processes} )); then
+    _describe -t processes 'process' processes
+  else
+    _message -e processes 'process'
+  fi
+}
+
+_foreman_check() {
+  _arguments -S \
+    '(-f --procfile)'{-f+,--procfile=}'[Specify Procfile (default: Procfile)]:procfile:_files' \
+    '(-d --root)'{-d+,--root=}'[Specify root directory (default: Procfile directory)]:root directory:_files -/'
+}
+
+_foreman_export() {
+  _arguments -S \
+    '(-a --app)'{-a+,--app=}'[Specify application name]:app:' \
+    '(-l --log)'{-l+,--log=}'[Specify log directory]:log directory:_files -/' \
+    '(-r --run)'{-r+,--run=}'[Specify pid file directory (default: /var/run/<application>)]:pid directory:_files -/' \
+    '(-e --env)'{-e+,--env=}'[Specify environment file to load (default: .env)]:env file:_files' \
+    '(-p --port)'{-p+,--port=}'[Specify base port number]:port:' \
+    '(-u --user)'{-u+,--user=}'[Specify user to run the application as]:user:_users' \
+    '(-t --template)'{-t+,--template=}'[Specify alternate export template directory]:template directory:_files -/' \
+    '(-m --formation)'{-m+,--formation=}'[Specify processes and concurrency (default: all=1)]:formation:' \
+    '--timeout=[Specify graceful shutdown timeout in seconds (default: 5)]:seconds:' \
+    '(-f --procfile)'{-f+,--procfile=}'[Specify Procfile (default: Procfile)]:procfile:_files' \
+    '(-d --root)'{-d+,--root=}'[Specify root directory (default: Procfile directory)]:root directory:_files -/' \
+    '1:format:' \
+    '2:location:_files -/'
+}
+
+_foreman_help() {
+  _arguments -S \
+    '1::command:_foreman_commands'
+}
+
+_foreman_run() {
+  _arguments -S -A "-*" \
+    '(-e --env)'{-e+,--env=}'[Specify environment file to load (default: .env)]:env file:_files' \
+    '(-f --procfile)'{-f+,--procfile=}'[Specify Procfile (default: Procfile)]:procfile:_files' \
+    '(-d --root)'{-d+,--root=}'[Specify root directory (default: Procfile directory)]:root directory:_files -/' \
+    '*::command:_normal'
+}
+
+_foreman_start() {
+  local parent_procfile="${opt_args[-f]:-${opt_args[--procfile]}}"
+  local parent_root="${opt_args[-d]:-${opt_args[--root]}}"
   local context state state_descr line
   typeset -A opt_args
 
+  _arguments -S \
+    '(-c --color --no-color --skip-color)'{-c,--color}'[Force color to be enabled]' \
+    '(-c --color --no-color --skip-color)--no-color[Disable color output]' \
+    '(-c --color --no-color --skip-color)--skip-color[Skip color option]' \
+    '(-e --env)'{-e+,--env=}'[Specify environment file to load (default: .env)]:env file:_files' \
+    '(-m --formation)'{-m+,--formation=}'[Specify processes and concurrency (default: all=1)]:formation:' \
+    '(-p --port)'{-p+,--port=}'[Specify base port number]:port:' \
+    '(-t --timeout)'{-t+,--timeout=}'[Specify graceful shutdown timeout in seconds (default: 5)]:seconds:' \
+    '(--timestamp --no-timestamp --skip-timestamp)--timestamp[Include timestamp in output (default: true)]' \
+    '(--timestamp --no-timestamp --skip-timestamp)--no-timestamp[Do not include timestamp in output]' \
+    '(--timestamp --no-timestamp --skip-timestamp)--skip-timestamp[Skip timestamp option]' \
+    '(-f --procfile)'{-f+,--procfile=}'[Specify Procfile (default: Procfile)]:procfile:_files' \
+    '(-d --root)'{-d+,--root=}'[Specify root directory (default: Procfile directory)]:root directory:_files -/' \
+    '1::process:_foreman_processes'
+}
+
+_foreman_version() {
+  _arguments -S
+}
+
+_foreman() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
   _arguments -C -S \
-    '(-f --procfile)'{-f,--procfile=}'[Default: Procfile]:procfile:_files' \
-    '(-d --root)'{-d,--root=}'[Default: Procfile directory]:directory:_files -/' \
+    '(-f --procfile)'{-f+,--procfile=}'[Specify Procfile (default: Procfile)]:procfile:_files' \
+    '(-d --root)'{-d+,--root=}'[Specify root directory (default: Procfile directory)]:root directory:_files -/' \
     '1: :_foreman_commands' \
     '*:: :->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (check)
+  case "$state" in
+    args)
+      curcontext="${curcontext%:*:*}:foreman-${line[1]}:"
+      case "$line[1]" in
+        check)
           _foreman_check
           ;;
-        (export)
+        export)
           _foreman_export
           ;;
-        (help)
+        help)
           _foreman_help
           ;;
-        (run)
+        run)
           _foreman_run
           ;;
-        (start)
+        start)
           _foreman_start
           ;;
-        (version)
+        version)
           _foreman_version
           ;;
       esac
@@ -36,47 +141,5 @@ function _foreman {
   esac
 }
 
-function _foreman_commands {
-  local -a commands
-  commands=(
-    'check:Validate your application'\''s Procfile'
-    'export:Export the application to another process management format'
-    'help:Describe available commands or one specific command'
-    'run:Run a command using your application'\''s environment'
-    'start:Start the application (or a specific PROCESS)'
-    'version:Display Foreman gem version'
-  )
-  _describe 'command' commands
-}
-
-function _foreman_check {
-  _arguments -S
-}
-
-function _foreman_export {
-  _arguments -S \
-    '1:format:(bluepill inittab launchd runit supervisord systemd upstart)' \
-    '2:location:_files -/'
-}
-
-function _foreman_help {
-  _arguments -S \
-    '1:command:_foreman_commands'
-}
-
-function _foreman_run {
-  _arguments -S \
-    '1:command: _command_names -e' \
-    '*::args: _normal'
-}
-
-function _foreman_start {
-  _arguments -S \
-    '1:process: '
-}
-
-function _foreman_version {
-  _arguments -S
-}
-
 _foreman "$@"
+

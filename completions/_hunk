@@ -1,175 +1,121 @@
 #compdef hunk
 
-
-_hunk_modes() {
-  local -a modes
-  modes=(
-    'auto:choose layout automatically'
-    'split:side by side layout'
-    'stack:stacked layout'
+_hunk_review_options() {
+  reply=(
+    '--mode=[Layout mode]:mode:(auto split stack)'
+    '--theme=[Named theme override]:theme:'
+    '--agent-context=[JSON sidecar with agent rationale]:path:_files'
+    '--pager[Use pager-style chrome and controls]'
+    '(--no-line-numbers)--line-numbers[Show line numbers]'
+    '(--line-numbers)--no-line-numbers[Hide line numbers]'
+    '(--no-wrap)--wrap[Wrap long diff lines]'
+    '(--wrap)--no-wrap[Truncate long diff lines to one row]'
+    '(--no-hunk-headers)--hunk-headers[Show hunk metadata rows]'
+    '(--hunk-headers)--no-hunk-headers[Hide hunk metadata rows]'
+    '(--no-agent-notes)--agent-notes[Show agent notes by default]'
+    '(--agent-notes)--no-agent-notes[Hide agent notes by default]'
+    '(--no-transparent-bg)--transparent-bg[Let terminal background show through Hunk surfaces]'
+    '(--transparent-bg)--no-transparent-bg[Paint Hunk surfaces with the active theme]'
   )
-  _describe -t modes 'layout mode' modes
 }
 
-_hunk_comment_types() {
-  local -a types
-  types=(
-    'live:live comments'
-    'all:all comments'
-    'ai:AI comments'
-    'agent:agent comments'
-    'user:user comments'
-  )
-  _describe -t types 'comment type' types
+_hunk_git_refs() {
+  local -a refs
+  command git rev-parse --git-dir >/dev/null 2>&1 || return 1
+  refs=(${(f)"$(command git for-each-ref --format='%(refname:short)' refs/heads refs/tags refs/remotes 2>/dev/null)"})
+  refs+=(HEAD)
+  _describe -t refs 'git ref' refs
 }
 
-_hunk_common_review_opts() {
-  # Shared options for review-style subcommands. Caller may append more.
-  print -r -- \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '(-h --help)'{-h,--help}'[display help for command]'
+_hunk_git_stashes() {
+  local -a stashes
+  command git rev-parse --git-dir >/dev/null 2>&1 || return 1
+  stashes=(${(f)"$(command git stash list --format='%gd:%gs' 2>/dev/null)"})
+  (( ${#stashes} )) || return 1
+  _describe -t stashes 'stash entry' stashes
+}
+
+_hunk_diff_targets() {
+  _alternative \
+    'refs:git ref:_hunk_git_refs' \
+    'files:file:_files'
 }
 
 _hunk_commands() {
   local -a commands
   commands=(
-    'diff:review working tree changes or compare targets'
-    'show:review the last commit or a given target'
-    'stash:review a stash entry (git only)'
-    'patch:review a patch file or stdin'
-    'pager:general Git pager wrapper with diff detection'
-    'difftool:review Git difftool file pairs'
-    'session:inspect or control a live Hunk session'
-    'skill:print the bundled Hunk review skill path'
-    'daemon:run the local Hunk session daemon'
+    'diff:Review working tree changes or compare against a target'
+    'show:Review the last commit or a given target'
+    'stash:Review a stash entry'
+    'patch:Review a patch file or stdin'
+    'pager:General Git pager wrapper with diff detection'
+    'difftool:Review Git difftool file pairs'
+    'session:Inspect or control a live Hunk session'
+    'skill:Print the bundled Hunk review skill path'
+    'daemon:Run the local Hunk session daemon'
   )
   _describe -t commands 'hunk command' commands
 }
 
-_hunk_session_commands() {
-  local -a commands
-  commands=(
-    'list:list live Hunk sessions'
-    'get:show one live Hunk session'
-    'context:show the selected file and hunk for one live session'
-    'review:export the live review model for one session'
-    'navigate:move a live session to one diff hunk'
-    'reload:replace the contents of one live session'
-    'comment:manage live inline review notes'
-  )
-  _describe -t commands 'session subcommand' commands
+_hunk_diff() {
+  local -a reply
+  _hunk_review_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '--watch[Auto-reload when the current diff input changes]' \
+    '(--cached)--staged[Show staged changes instead of the working tree]' \
+    '(--staged)--cached[Alias for --staged]' \
+    '--exclude-untracked[Exclude untracked files from working tree reviews]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '*:target:_hunk_diff_targets'
 }
 
-_hunk_session_comment_commands() {
-  local -a commands
-  commands=(
-    'add:attach one live inline review note'
-    'apply:apply many live inline review notes from stdin JSON'
-    'list:list live inline review notes'
-    'rm:remove one inline review note'
-    'clear:clear inline review notes'
-  )
-  _describe -t commands 'comment subcommand' commands
-}
+_hunk_show() {
+  local -a reply
+  _hunk_review_options
 
-_hunk_skill_commands() {
-  local -a commands
-  commands=(
-    'path:print the bundled Hunk review skill path'
-  )
-  _describe -t commands 'skill subcommand' commands
-}
-
-_hunk_daemon_commands() {
-  local -a commands
-  commands=(
-    'serve:run the local Hunk session daemon'
-  )
-  _describe -t commands 'daemon subcommand' commands
+  _arguments -S \
+    "${reply[@]}" \
+    '--watch[Auto-reload when the current diff input changes]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:target:_hunk_diff_targets' \
+    '*:pathspec:_files'
 }
 
 _hunk_stash_commands() {
   local -a commands
   commands=(
-    'show:review a stash entry as a full Hunk changeset'
+    'show:Review a stash entry as a full Hunk changeset'
   )
-  _describe -t commands 'stash subcommand' commands
+  _describe -t commands 'stash command' commands
 }
 
-_hunk_diff() {
-  _arguments -S \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '--watch[auto-reload when the current diff input changes]' \
-    '(--cached)--staged[show staged changes instead of the working tree]' \
-    '(--staged)--cached[alias for --staged]' \
-    '--exclude-untracked[exclude untracked files from working tree reviews]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '*:target or path:_files'
-}
+_hunk_stash_show() {
+  local -a reply
+  _hunk_review_options
 
-_hunk_show() {
   _arguments -S \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '--watch[auto-reload when the current diff input changes]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1:ref: '
+    "${reply[@]}" \
+    '--watch[Auto-reload when the current diff input changes]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:ref:_hunk_git_stashes'
 }
 
 _hunk_stash() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1: :_hunk_stash_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Display help for command]' \
+    '1:subcommand:_hunk_stash_commands' \
+    '*::arg:->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (show)
-          _arguments -S \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:stash ref: '
+  case "$state" in
+    args)
+      case "$line[1]" in
+        show)
+          _hunk_stash_show
           ;;
       esac
       ;;
@@ -177,209 +123,274 @@ _hunk_stash() {
 }
 
 _hunk_patch() {
+  local -a reply
+  _hunk_review_options
+
   _arguments -S \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '--watch[auto-reload when the current diff input changes]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
+    "${reply[@]}" \
+    '--watch[Auto-reload when the current diff input changes]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
     '1:patch file:_files'
 }
 
 _hunk_pager() {
+  local -a reply
+  _hunk_review_options
+
   _arguments -S \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '(-h --help)'{-h,--help}'[display help for command]'
+    "${reply[@]}" \
+    '(-h --help)'{-h,--help}'[Display help for command]'
 }
 
 _hunk_difftool() {
+  local -a reply
+  _hunk_review_options
+
   _arguments -S \
-    '--mode[layout mode: auto, split, stack]:mode:_hunk_modes' \
-    '--theme[named theme override]:theme:' \
-    '--agent-context[JSON sidecar with agent rationale]:path:_files' \
-    '--pager[use pager-style chrome and controls]' \
-    '(--no-line-numbers)--line-numbers[show line numbers]' \
-    '(--line-numbers)--no-line-numbers[hide line numbers]' \
-    '(--no-wrap)--wrap[wrap long diff lines]' \
-    '(--wrap)--no-wrap[truncate long diff lines to one row]' \
-    '(--no-hunk-headers)--hunk-headers[show hunk metadata rows]' \
-    '(--hunk-headers)--no-hunk-headers[hide hunk metadata rows]' \
-    '(--no-agent-notes)--agent-notes[show agent notes by default]' \
-    '(--agent-notes)--no-agent-notes[hide agent notes by default]' \
-    '(--no-transparent-bg)--transparent-bg[let terminal background show through Hunk surfaces]' \
-    '(--transparent-bg)--no-transparent-bg[paint Hunk surfaces with the active theme]' \
-    '--watch[auto-reload when the current diff input changes]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
+    "${reply[@]}" \
+    '--watch[Auto-reload when the current diff input changes]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
     '1:left file:_files' \
     '2:right file:_files' \
     '3:path:_files'
 }
 
+_hunk_session_commands() {
+  local -a commands
+  commands=(
+    'list:List live Hunk sessions'
+    'get:Show one live Hunk session'
+    'context:Show the selected file and hunk for one live Hunk session'
+    'review:Export the live review model for one Hunk session'
+    'navigate:Move a live Hunk session to one diff hunk'
+    'reload:Replace the contents of one live Hunk session'
+    'comment:Manage live inline review notes'
+  )
+  _describe -t commands 'session command' commands
+}
+
+_hunk_session_list() {
+  _arguments -S \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]'
+}
+
+_hunk_session_get() {
+  _arguments -S \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
+}
+
+_hunk_session_context() {
+  _arguments -S \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
+}
+
+_hunk_session_review() {
+  _arguments -S \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--json[Emit structured JSON]' \
+    '--include-patch[Include raw unified diff text for each file in review output]' \
+    '--include-notes[Include live review notes in review output]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
+}
+
+_hunk_session_navigate() {
+  _arguments -S \
+    '--file=[Diff file path as shown by Hunk]:path:_files' \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '(--old-line --new-line --next-comment --prev-comment)--hunk=[1-based hunk number within the file]:hunk number:' \
+    '(--hunk --new-line --next-comment --prev-comment)--old-line=[1-based line number on the old side]:line number:' \
+    '(--hunk --old-line --next-comment --prev-comment)--new-line=[1-based line number on the new side]:line number:' \
+    '(--file --hunk --old-line --new-line --prev-comment)--next-comment[Jump to the next annotated hunk]' \
+    '(--file --hunk --old-line --new-line --next-comment)--prev-comment[Jump to the previous annotated hunk]' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
+}
+
+_hunk_session_reload_commands() {
+  local -a commands
+  commands=(
+    'diff:Reload session with diff'
+    'show:Reload session with show'
+  )
+  _describe -t commands 'reload command' commands
+}
+
+_hunk_session_reload() {
+  local -i sep_idx=${words[(i)--]}
+  if (( sep_idx <= ${#words} && sep_idx < CURRENT )); then
+    shift $(( sep_idx - 1 )) words
+    (( CURRENT -= sep_idx - 1 ))
+    local curcontext="$curcontext" context state state_descr line
+    typeset -A opt_args
+
+    _arguments -C -S \
+      '1:reload command:_hunk_session_reload_commands' \
+      '*::arg:->args'
+
+    case "$state" in
+      args)
+        case "$line[1]" in
+          diff)
+            _hunk_diff
+            ;;
+          show)
+            _hunk_show
+            ;;
+        esac
+        ;;
+    esac
+    return
+  fi
+
+  _arguments -S \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--session-path=[Target a live session rooted at a different path]:path:_files -/' \
+    '--source=[Load the diff from this directory instead of the session directory]:path:_files -/' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
+}
+
+_hunk_session_comment_commands() {
+  local -a commands
+  commands=(
+    'add:Attach one live inline review note'
+    'apply:Apply many live inline review notes from stdin JSON'
+    'list:List live inline review notes'
+    'rm:Remove one inline review note'
+    'clear:Clear inline review notes'
+  )
+  _describe -t commands 'comment command' commands
+}
+
 _hunk_session_comment_add() {
   _arguments -S \
-    '--file[diff file path as shown by Hunk]:path:_files' \
-    '--summary[short review note]:text:' \
-    '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-    '--old-line[1-based line number on the old side]:n:' \
-    '--new-line[1-based line number on the new side]:n:' \
-    '--rationale[optional longer explanation]:text:' \
-    '--author[optional author label]:name:' \
-    '--focus[add the note and focus the viewport on it]' \
-    '--json[emit structured JSON]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1:session-id: '
+    '--file=[Diff file path as shown by Hunk]:path:_files' \
+    '--summary=[Short review note]:text:' \
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '(--new-line)--old-line=[1-based line number on the old side]:line number:' \
+    '(--old-line)--new-line=[1-based line number on the new side]:line number:' \
+    '--rationale=[Optional longer explanation]:text:' \
+    '--author=[Optional author label]:name:' \
+    '--focus[Add the note and focus the viewport on it]' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
 }
 
 _hunk_session_comment_apply() {
   _arguments -S \
-    '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-    '--stdin[read the comment batch from stdin as JSON]' \
-    '--focus[apply the batch and focus the first note]' \
-    '--json[emit structured JSON]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1:session-id: '
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--stdin[Read the comment batch from stdin as JSON]' \
+    '--focus[Apply the batch and focus the first note]' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
 }
 
 _hunk_session_comment_list() {
   _arguments -S \
-    '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-    '--file[filter comments to one diff file]:path:_files' \
-    '--type[filter comment type]:type:_hunk_comment_types' \
-    '--json[emit structured JSON]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1:session-id: '
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--file=[Filter comments to one diff file]:path:_files' \
+    '--type=[Filter comments by type]:type:(live all ai agent user)' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
 }
 
 _hunk_session_comment_rm() {
   _arguments -S \
-    '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-    '--json[emit structured JSON]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '*:session-id or comment-id: '
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session or comment ID:' \
+    '2:comment ID:'
 }
 
 _hunk_session_comment_clear() {
   _arguments -S \
-    '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-    '--file[clear only one diff file comments]:path:_files' \
-    '(--all)--include-user[also clear human notes created with the TUI c action]' \
-    '(--include-user)--all[clear both live agent comments and human user notes]' \
-    '--yes[confirm destructive comment clearing]' \
-    '--json[emit structured JSON]' \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1:session-id: '
+    '--repo=[Target the live session whose repo root matches this path]:path:_files -/' \
+    '--file=[Clear comments for only one diff file]:path:_files' \
+    '(--all)--include-user[Also clear human notes created with the TUI c action]' \
+    '(--include-user)--all[Clear both live agent comments and human user notes]' \
+    '--yes[Confirm destructive comment clearing]' \
+    '--json[Emit structured JSON]' \
+    '(-h --help)'{-h,--help}'[Display help for command]' \
+    '1:session ID:'
 }
 
 _hunk_session_comment() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1: :_hunk_session_comment_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Display help for command]' \
+    '1:subcommand:_hunk_session_comment_commands' \
+    '*::arg:->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (add) _hunk_session_comment_add ;;
-        (apply) _hunk_session_comment_apply ;;
-        (list) _hunk_session_comment_list ;;
-        (rm) _hunk_session_comment_rm ;;
-        (clear) _hunk_session_comment_clear ;;
+  case "$state" in
+    args)
+      case "$line[1]" in
+        add)
+          _hunk_session_comment_add
+          ;;
+        apply)
+          _hunk_session_comment_apply
+          ;;
+        list)
+          _hunk_session_comment_list
+          ;;
+        rm)
+          _hunk_session_comment_rm
+          ;;
+        clear)
+          _hunk_session_comment_clear
+          ;;
       esac
       ;;
   esac
 }
 
 _hunk_session() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1: :_hunk_session_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Display help for command]' \
+    '1:subcommand:_hunk_session_commands' \
+    '*::arg:->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (list)
-          _arguments -S \
-            '--json[emit structured JSON]' \
-            '(-h --help)'{-h,--help}'[display help for command]'
+  case "$state" in
+    args)
+      case "$line[1]" in
+        list)
+          _hunk_session_list
           ;;
-        (get)
-          _arguments -S \
-            '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-            '--json[emit structured JSON]' \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:session-id: '
+        get)
+          _hunk_session_get
           ;;
-        (context)
-          _arguments -S \
-            '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-            '--json[emit structured JSON]' \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:session-id: '
+        context)
+          _hunk_session_context
           ;;
-        (review)
-          _arguments -S \
-            '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-            '--json[emit structured JSON]' \
-            '--include-patch[include raw unified diff text for each file in review output]' \
-            '--include-notes[include live review notes in review output]' \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:session-id: '
+        review)
+          _hunk_session_review
           ;;
-        (navigate)
-          _arguments -S \
-            '--file[diff file path as shown by Hunk]:path:_files' \
-            '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-            '--hunk[1-based hunk number within the file]:n:' \
-            '--old-line[1-based line number on the old side]:n:' \
-            '--new-line[1-based line number on the new side]:n:' \
-            '--next-comment[jump to the next annotated hunk]' \
-            '--prev-comment[jump to the previous annotated hunk]' \
-            '--json[emit structured JSON]' \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:session-id: '
+        navigate)
+          _hunk_session_navigate
           ;;
-        (reload)
-          _arguments -S \
-            '--repo[target the live session whose repo root matches this path]:path:_files -/' \
-            '--session-path[target a live session rooted at a different path]:path:_files -/' \
-            '--source[load the diff from this directory instead of the session own]:path:_files -/' \
-            '--json[emit structured JSON]' \
-            '(-h --help)'{-h,--help}'[display help for command]' \
-            '1:session-id: ' \
-            '*:reload args: '
+        reload)
+          _hunk_session_reload
           ;;
-        (comment)
+        comment)
           _hunk_session_comment
           ;;
       esac
@@ -387,51 +398,108 @@ _hunk_session() {
   esac
 }
 
+_hunk_skill_commands() {
+  local -a commands
+  commands=(
+    'path:Print the bundled Hunk review skill path'
+  )
+  _describe -t commands 'skill command' commands
+}
+
 _hunk_skill() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1: :_hunk_skill_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Display help for command]' \
+    '1:subcommand:_hunk_skill_commands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      case "$line[1]" in
+        path)
+          _arguments -S \
+            '(-h --help)'{-h,--help}'[Display help for command]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_hunk_daemon_commands() {
+  local -a commands
+  commands=(
+    'serve:Run the local Hunk session daemon and websocket session broker'
+  )
+  _describe -t commands 'daemon command' commands
 }
 
 _hunk_daemon() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[display help for command]' \
-    '1: :_hunk_daemon_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Display help for command]' \
+    '1:subcommand:_hunk_daemon_commands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      case "$line[1]" in
+        serve)
+          _arguments -S \
+            '(-h --help)'{-h,--help}'[Display help for command]'
+          ;;
+      esac
+      ;;
+  esac
 }
 
 _hunk() {
-  local curcontext="$curcontext" state line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[show help]' \
-    '(-v --version)'{-v,--version}'[show version]' \
-    '1: :_hunk_commands' \
-    '*:: :->args' && return
+    '(- *)'{-h,--help}'[Show help]' \
+    '(- *)'{-v,--version}'[Show version]' \
+    '1:command:_hunk_commands' \
+    '*::arg:->args'
 
-  case $state in
-    (args)
-      case $line[1] in
-        (diff) _hunk_diff ;;
-        (show) _hunk_show ;;
-        (stash) _hunk_stash ;;
-        (patch) _hunk_patch ;;
-        (pager) _hunk_pager ;;
-        (difftool) _hunk_difftool ;;
-        (session) _hunk_session ;;
-        (skill) _hunk_skill ;;
-        (daemon) _hunk_daemon ;;
+  case "$state" in
+    args)
+      case "$line[1]" in
+        diff)
+          _hunk_diff
+          ;;
+        show)
+          _hunk_show
+          ;;
+        stash)
+          _hunk_stash
+          ;;
+        patch)
+          _hunk_patch
+          ;;
+        pager)
+          _hunk_pager
+          ;;
+        difftool)
+          _hunk_difftool
+          ;;
+        session)
+          _hunk_session
+          ;;
+        skill)
+          _hunk_skill
+          ;;
+        daemon)
+          _hunk_daemon
+          ;;
       esac
       ;;
   esac
 }
 
 _hunk "$@"
+

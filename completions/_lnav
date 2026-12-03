@@ -1,22 +1,56 @@
 #compdef lnav
 
-_arguments -S \
-  '-h[Print this message, then exit]' \
-  '-H[Display the internal help text]' \
-  '-I+[An additional configuration directory]:directory:_files -/' \
-  '-W[Print warnings related to lnav'\''s configuration]' \
-  '-u[Update formats installed from git repositories]' \
-  '-d+[Write debug messages to the given file]:debug file:_files' \
-  '-V[Print version information]' \
-  '-r[Recursively load files from the given directory hierarchies]' \
-  '-R[Load older rotated log files as well]' \
-  '-c+[Execute a command after the files have been loaded]:lnav command' \
-  '-f+[Execute the commands in the given file]:command file:_files' \
-  '-e+[Execute a shell command-line]:shell command:_cmdstring' \
-  '-t[Treat data piped into standard in as a log file]' \
-  '-n[Run without the curses UI (headless mode)]' \
-  '-N[Do not open the default syslog file if no files are given]' \
-  '-q[Do not print informational messages]' \
-  '-i+[Install the given format files and exit]:format file or "extra":_files' \
-  '-m[Switch to the management command-line mode]' \
-  '*:log file:_files'
+_lnav_install_targets() {
+  local ret=1
+  local -a targets
+  targets=(
+    'extra:Install the default set of third-party formats'
+  )
+  _describe -t targets 'install target' targets && ret=0
+  _files && ret=0
+  return ret
+}
+
+_lnav() {
+  local context state state_descr line
+  typeset -A opt_args
+  local ret=1
+
+  _arguments -S \
+    '(- *)-h[Print help message and exit]' \
+    '(- *)-H[Display internal help text]' \
+    '*-I+[Specify an additional configuration directory]:directory:_files -/' \
+    '-W[Print warnings related to lnav configuration]' \
+    '-u[Update formats installed from git repositories]' \
+    '-d+[Write debug messages to the given file]:debug file:_files' \
+    '(- *)-V[Print version information]' \
+    '(-S --since)'{-S+,--since=}'[Only index log content since this time]:time:' \
+    '(-U --until)'{-U+,--until=}'[Only index log content until this time]:time:' \
+    '-r[Recursively load files from the given directory hierarchies]' \
+    '-R[Load older rotated log files as well]' \
+    '*-c+[Execute a command after the files have been loaded]:command:' \
+    '*-f+[Execute the commands in the given file]:command file:_files' \
+    '*-e+[Execute a shell command-line]:shell command:_cmdstring' \
+    '-t[Treat data piped into standard in as a log file]' \
+    '-n[Run without the curses UI (headless mode)]' \
+    '-N[Do not open the default syslog file if no files are given]' \
+    '-q[Do not print informational messages]' \
+    '-i[Install the given format files and exit (pass extra for default third-party formats)]' \
+    '-m[Switch to management command-line mode for lnav configuration]' \
+    '*:log file:->files' && ret=0
+
+  case "$state" in
+    files)
+      if (( $+opt_args[-i] )); then
+        _lnav_install_targets && ret=0
+      else
+        _files && ret=0
+      fi
+      ;;
+  esac
+
+  return ret
+}
+
+_lnav "$@"
+

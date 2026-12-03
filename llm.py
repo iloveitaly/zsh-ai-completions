@@ -16,7 +16,8 @@ import tempfile
 from typing import Any
 
 DEFAULT_CLI = "grok"
-DEFAULT_AGY_MODEL = "gemini-4-hydrogen-high"
+DEFAULT_AGY_MODEL = "gemini-4-neon-high"
+DEFAULT_AGY_EXPLORE_MODEL = "gemini-4-hydrogen-low"
 SUPPORTED_CLIS = ("grok", "agy")
 
 
@@ -106,14 +107,18 @@ def _run_grok(args: list[str], prompt: str, *, max_turns: int = 1) -> str:
         os.unlink(prompt_path)
 
 
-def _run_agy(prompt: str) -> str:
+def _run_agy(prompt: str, *, model: str | None = None) -> str:
     """Run agy headless print mode (plan) and return stdout text."""
     timeout = (os.environ.get("ZSH_AI_PRINT_TIMEOUT") or "5m").strip() or "5m"
-    model = (os.environ.get("ZSH_AI_MODEL") or DEFAULT_AGY_MODEL).strip() or DEFAULT_AGY_MODEL
+    resolved_model = (
+        (model or os.environ.get("ZSH_AI_MODEL") or DEFAULT_AGY_MODEL).strip()
+        or DEFAULT_AGY_MODEL
+    )
+    prompt = prompt.replace("\x00", "")
     cmd = [
         "agy",
         "--model",
-        model,
+        resolved_model,
         "--mode",
         "plan",
         "--print-timeout",
@@ -181,6 +186,7 @@ def call_llm_json(
     context: str = "",
     *,
     max_turns: int = 2,
+    model: str | None = None,
 ) -> Any:
     """Return structured JSON matching schema."""
     cli = get_ai_cli()
@@ -206,14 +212,17 @@ def call_llm_json(
         return data
 
     if cli == "agy":
-        # agy has no native JSON-schema mode; embed the schema in the prompt.
+        # agy has no native JSON-schema mode in plain print; embed the schema and
+        # repeat the no-tools directive at both top and bottom for large prompts.
         instructed = f"""\
+CRITICAL: Do NOT call any tools, run any shell commands, inspect/write files, or launch subagents. Use ONLY the text provided in this prompt and respond directly.
+
 {full}
 
 ---
 
 {_schema_instruction(schema)}
 """
-        return _extract_json(_run_agy(instructed))
+        return _extract_json(_run_agy(instructed, model=model))
 
     raise RuntimeError(f"Unsupported AI CLI: {cli}")

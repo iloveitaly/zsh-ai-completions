@@ -1,40 +1,95 @@
 #compdef alembic
 
+_alembic_bin() {
+  if [[ -x .venv/bin/alembic ]]; then
+    REPLY=.venv/bin/alembic
+    return 0
+  elif (( $+commands[alembic] )); then
+    REPLY=alembic
+    return 0
+  fi
+  return 1
+}
+
 _alembic_revisions() {
-  local -a revisions
-  local -A seen
-  local line left right part token
+  local REPLY alembic_bin output line rest rev desc
+  local -a revs rels
+  local ret=1
 
-  for token in head heads base current; do
-    revisions+=("$token")
-    seen[$token]=1
-  done
+  rels=(
+    'head:Latest revision in the script directory'
+    'heads:All current head revisions'
+    'base:Initial empty database state'
+    'current:Current revision of the database'
+  )
 
-  if (( $+commands[alembic] )); then
-    while IFS= read -r line; do
-      [[ $line == *'->'* ]] || continue
-      left=${line%%->*}
-      right=${line#*->}
-      right=${right%%,*}
-      right=${right%%\(*}
-      for part in ${(s:,:)left} $right; do
-        part=${part//[[:space:]]/}
-        [[ -z $part || $part == \<base\> || -n ${seen[$part]} ]] && continue
-        revisions+=("$part")
-        seen[$part]=1
+  if _alembic_bin; then
+    alembic_bin=$REPLY
+    output=$("$alembic_bin" history 2>/dev/null)
+    if [[ -n $output ]]; then
+      for line in "${(@f)output}"; do
+        [[ $line == *' -> '* ]] || continue
+        rest=${line#* -> }
+        rev=${rest%%[[:space:],]*}
+        [[ -n $rev ]] || continue
+        desc=${rest#"$rev"}
+        while [[ $desc == [[:space:],]* ]]; do
+          desc=${desc#?}
+        done
+        if [[ -n $desc ]]; then
+          revs+=("${rev//:/\\:}:${desc//:/\\:}")
+        else
+          revs+=("${rev//:/\\:}")
+        fi
       done
-    done < <(alembic history 2>/dev/null)
+    fi
   fi
 
-  _describe -t revisions 'revision' revisions
+  (( ${#revs} )) && _describe -t revisions 'revision' revs && ret=0
+  _describe -t relative-revisions 'relative revision' rels && ret=0
+  return ret
 }
 
 _alembic_rev_range() {
-  if compset -P '*:'; then
-    _alembic_revisions
-  else
-    _alembic_revisions
+  compset -P '*:'
+  _alembic_revisions
+}
+
+_alembic_templates() {
+  local REPLY alembic_bin output line name desc
+  local -a templates
+
+  if _alembic_bin; then
+    alembic_bin=$REPLY
+    output=$("$alembic_bin" list_templates 2>/dev/null)
+    if [[ -n $output ]]; then
+      for line in "${(@f)output}"; do
+        [[ $line == *' - '* ]] || continue
+        name=${line%% - *}
+        desc=${line#* - }
+        [[ -n $name && $name != *[[:space:]]* ]] || continue
+        templates+=("${name//:/\\:}:${desc//:/\\:}")
+      done
+    fi
   fi
+
+  (( ${#templates} )) && _describe -t templates 'template' templates
+}
+
+_alembic_sql_tag_opts() {
+  reply=(
+    '--sql[Do not emit SQL to database; dump to standard output or file instead]'
+    '--tag=[Arbitrary tag name usable by custom env.py scripts]:tag:'
+  )
+}
+
+_alembic_revision_common_opts() {
+  reply=(
+    '(-m --message)'{-m+,--message=}'[Message string to use with revision]:message:'
+    '--branch-label=[Specify a branch label to apply to the new revision]:branch label:'
+    '--rev-id=[Specify a hardcoded revision id instead of generating one]:revision id:'
+    '--splice[Allow a non-head revision as the head to splice onto]'
+  )
 }
 
 _alembic_commands() {
@@ -44,16 +99,16 @@ _alembic_commands() {
     'check:Check if revision command with autogenerate has pending upgrade ops'
     'current:Display the current revision for a database'
     'downgrade:Revert to a previous version'
-    'edit:Edit revision script\(s\) using $EDITOR'
-    'ensure_version:Create the alembic version table if it doesn'\''t exist already'
+    'edit:Edit revision script(s) using $EDITOR'
+    'ensure_version:Create the alembic version table if it does not exist already'
     'heads:Show current available heads in the script directory'
     'history:List changeset scripts in chronological order'
     'init:Initialize a new scripts directory'
     'list_templates:List available templates'
-    'merge:Merge two revisions together. Creates a new migration file'
+    'merge:Merge two revisions together and create a new migration file'
     'revision:Create a new revision file'
-    'show:Show the revision\(s\) denoted by the given symbol'
-    'stamp:'\''stamp'\'' the revision table with the given revision\; don'\''t run any migrations'
+    'show:Show the revision(s) denoted by the given symbol'
+    'stamp:Stamp the revision table with the given revision without running migrations'
     'upgrade:Upgrade to a later version'
   )
   _describe -t commands 'alembic command' commands
@@ -61,153 +116,159 @@ _alembic_commands() {
 
 _alembic_branches() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
     '(-v --verbose)'{-v,--verbose}'[Use more verbose output]'
 }
 
 _alembic_check() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]'
+    '(- *)'{-h,--help}'[Show help message and exit]'
 }
 
 _alembic_current() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
     '(-c --check-heads)'{-c,--check-heads}'[Check if all head revisions are applied to the database]' \
     '(-v --verbose)'{-v,--verbose}'[Use more verbose output]'
 }
 
 _alembic_downgrade() {
+  local -a reply
+  _alembic_sql_tag_opts
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '--sql[Don'\''t emit SQL to database - dump to standard output/file instead]' \
-    '--tag[Arbitrary tag name - can be used by custom env.py scripts]:tag' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    "${reply[@]}" \
     '1:revision:_alembic_revisions'
 }
 
 _alembic_edit() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
     '1:revision:_alembic_revisions'
 }
 
 _alembic_ensure_version() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '--sql[Don'\''t emit SQL to database - dump to standard output/file instead]'
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    '--sql[Do not emit SQL to database; dump to standard output or file instead]'
 }
 
 _alembic_heads() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
     '(-v --verbose)'{-v,--verbose}'[Use more verbose output]' \
     '--resolve-dependencies[Treat dependency versions as down revisions]'
 }
 
 _alembic_history() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '(-r --rev-range)'{-r,--rev-range}'[Specify a revision range\; format is \[start\]:\[end\]]:rev_range:_alembic_rev_range' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    '(-r --rev-range)'{-r+,--rev-range=}'[Specify a revision range]:revision range:_alembic_rev_range' \
     '(-v --verbose)'{-v,--verbose}'[Use more verbose output]' \
     '(-i --indicate-current)'{-i,--indicate-current}'[Indicate the current revision]'
 }
 
 _alembic_init() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '(-t --template)'{-t,--template}'[Setup template for use with init]:template' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    '(-t --template)'{-t+,--template=}'[Setup template for use with init]:template:_alembic_templates' \
     '--package[Write empty __init__.py files to the environment and version locations]' \
-    '1:directory:_files -/'
+    '1:scripts directory:_files -/'
 }
 
 _alembic_list_templates() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]'
+    '(- *)'{-h,--help}'[Show help message and exit]'
 }
 
 _alembic_merge() {
+  local -a reply
+  _alembic_revision_common_opts
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '(-m --message)'{-m,--message}'[Message string to use with revision]:message' \
-    '--branch-label[Specify a branch label to apply to the new revision]:branch_label' \
-    '--rev-id[Specify a hardcoded revision id instead of generating one]:rev_id' \
-    '--splice[Allow a non-head revision as the head to splice onto]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    "${reply[@]}" \
     '*:revision:_alembic_revisions'
 }
 
 _alembic_revision() {
+  local -a reply
+  _alembic_revision_common_opts
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '(-m --message)'{-m,--message}'[Message string to use with revision]:message' \
-    '--autogenerate[Populate revision script with candidate migration operations]' \
-    '--sql[Don'\''t emit SQL to database - dump to standard output/file instead]' \
-    '--head[Specify head revision or <branchname>@head to base new revision on]:head:_alembic_revisions' \
-    '--splice[Allow a non-head revision as the head to splice onto]' \
-    '--branch-label[Specify a branch label to apply to the new revision]:branch_label' \
-    '--version-path[Specify specific path from config for version file]:version_path:_files -/' \
-    '--rev-id[Specify a hardcoded revision id instead of generating one]:rev_id' \
-    '*--depends-on[Specify one or more revision identifiers which this revision should depend on]:depends_on:_alembic_revisions'
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    "${reply[@]}" \
+    '--autogenerate[Populate revision script with candidate migration operations from database comparison]' \
+    '--sql[Do not emit SQL to database; dump to standard output or file instead]' \
+    '--head=[Specify head revision or branch@head to base new revision on]:revision:_alembic_revisions' \
+    '--version-path=[Specify specific path from config for version file]:directory:_files -/' \
+    '*--depends-on=[Specify revision identifier that this revision depends on]:revision:_alembic_revisions'
 }
 
 _alembic_show() {
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
     '1:revision:_alembic_revisions'
 }
 
 _alembic_stamp() {
+  local -a reply
+  _alembic_sql_tag_opts
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '--sql[Don'\''t emit SQL to database - dump to standard output/file instead]' \
-    '--tag[Arbitrary tag name - can be used by custom env.py scripts]:tag' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    "${reply[@]}" \
     '--purge[Unconditionally erase the version table before stamping]' \
     '*:revision:_alembic_revisions'
 }
 
 _alembic_upgrade() {
+  local -a reply
+  _alembic_sql_tag_opts
   _arguments -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '--sql[Don'\''t emit SQL to database - dump to standard output/file instead]' \
-    '--tag[Arbitrary tag name - can be used by custom env.py scripts]:tag' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    "${reply[@]}" \
     '1:revision:_alembic_revisions'
 }
 
 _alembic() {
-  local context state state_descr line
+  local curcontext="$curcontext" context state state_descr line
   typeset -A opt_args
+  local ret=1
 
   _arguments -C -S \
-    '(-h --help)'{-h,--help}'[show this help message and exit]' \
-    '--version[show program'\''s version number and exit]' \
-    '*'{-c,--config}'[Alternate config file]:config:_files' \
-    '(-n --name)'{-n,--name}'[Name of section in .ini file to use for Alembic config]:name' \
-    '*-x[Additional arguments consumed by custom env.py scripts]:x' \
+    '(- *)'{-h,--help}'[Show help message and exit]' \
+    '(- *)--version[Show program version number and exit]' \
+    '*'{-c+,--config=}'[Alternate config file (alembic.ini or pyproject.toml)]:config file:_files' \
+    '(-n --name)'{-n+,--name=}'[Section name in .ini file for Alembic config]:section:' \
+    '*-x+[Additional argument consumed by custom env.py scripts]:key=value:' \
     '--raiseerr[Raise a full stack trace on error]' \
-    '(-q --quiet)'{-q,--quiet}'[Do not log to std output]' \
+    '(-q --quiet)'{-q,--quiet}'[Do not log to standard output]' \
     '1: :_alembic_commands' \
-    '*:: :->args' && return 0
+    '*:: :->args' && ret=0
 
   case $state in
-    (args)
-      case $words[1] in
-        (branches) _alembic_branches ;;
-        (check) _alembic_check ;;
-        (current) _alembic_current ;;
-        (downgrade) _alembic_downgrade ;;
-        (edit) _alembic_edit ;;
-        (ensure_version) _alembic_ensure_version ;;
-        (heads) _alembic_heads ;;
-        (history) _alembic_history ;;
-        (init) _alembic_init ;;
-        (list_templates) _alembic_list_templates ;;
-        (merge) _alembic_merge ;;
-        (revision) _alembic_revision ;;
-        (show) _alembic_show ;;
-        (stamp) _alembic_stamp ;;
-        (upgrade) _alembic_upgrade ;;
+    args)
+      curcontext="${curcontext%:*:*}:alembic-${words[1]}:"
+      case ${words[1]} in
+        branches) _alembic_branches && ret=0 ;;
+        check) _alembic_check && ret=0 ;;
+        current) _alembic_current && ret=0 ;;
+        downgrade) _alembic_downgrade && ret=0 ;;
+        edit) _alembic_edit && ret=0 ;;
+        ensure_version) _alembic_ensure_version && ret=0 ;;
+        heads) _alembic_heads && ret=0 ;;
+        history) _alembic_history && ret=0 ;;
+        init) _alembic_init && ret=0 ;;
+        list_templates) _alembic_list_templates && ret=0 ;;
+        merge) _alembic_merge && ret=0 ;;
+        revision) _alembic_revision && ret=0 ;;
+        show) _alembic_show && ret=0 ;;
+        stamp) _alembic_stamp && ret=0 ;;
+        upgrade) _alembic_upgrade && ret=0 ;;
       esac
       ;;
   esac
+
+  return ret
 }
 
 _alembic "$@"
+
