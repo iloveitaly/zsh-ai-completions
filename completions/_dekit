@@ -1,0 +1,569 @@
+#compdef dekit
+
+_dekit_global_opts() {
+  reply=(
+    '(-C --chdir)'{-C+,--chdir=}'[Explicit project root]:directory:_files -/'
+    '--json[Emit machine-readable JSON instead of text]'
+    '(- *)'{-h,--help}'[Print help]'
+  )
+}
+
+_dekit_task_create_opts() {
+  reply=(
+    '--cwd=[Working directory for the task]:directory:_files -/'
+    '*--env=[Set an environment variable (KEY=VALUE)]:env:'
+    '*--dep=[Depend on existing tasks matching a target]:target:_dekit_targets'
+    '*--tag=[Tag the task]:tag:'
+  )
+}
+
+_dekit_targets() {
+  (( $+commands[dekit] )) || return 1
+
+  local chdir output raw_line task_path task_state
+  local -a dekit_opts targets
+
+  chdir="${opt_args[-C]:-${opt_args[--chdir]:-${dekit_chdir:-}}}"
+  if [[ -n "$chdir" ]]; then
+    chdir="${(Q)chdir}"
+    chdir="${chdir/#\~/$HOME}"
+    dekit_opts=(-C "$chdir")
+  fi
+
+  output="$(dekit "${dekit_opts[@]}" ls 2>/dev/null)" || return 1
+  for raw_line in "${(@f)output}"; do
+    [[ "$raw_line" == *$'\t'* ]] || continue
+    IFS=$'\t' read -r task_path task_state <<< "$raw_line"
+    [[ -n "$task_path" ]] || continue
+    targets+=("${task_path//:/\\:}:${task_state//:/\\:}")
+  done
+
+  (( ${#targets} )) && _describe -t targets 'task' targets
+}
+
+_dekit_runner_keywords() {
+  local -a keywords=(
+    'host:Machine-wide host runner'
+    'project:Nearest project runner'
+  )
+  _describe -t runners 'runner' keywords
+}
+
+_dekit_runners() {
+  _alternative \
+    'runners:runner keyword:_dekit_runner_keywords' \
+    'directories:project directory:_files -/'
+}
+
+_dekit_help_topics() {
+  (( $+commands[dekit] )) || return 1
+
+  local output raw_line rest topic desc
+  local bt='`'
+  local -a topics
+
+  output="$(dekit help 2>/dev/null)" || return 1
+  for raw_line in "${(@f)output}"; do
+    [[ "$raw_line" == "- ${bt}"* ]] || continue
+    rest="${raw_line#- ${bt}}"
+    [[ "$rest" == *"$bt"* ]] || continue
+    topic="${rest%%${bt}*}"
+    rest="${rest#*${bt}}"
+    if [[ "$rest" == ' — '* ]]; then
+      desc="${rest# — }"
+    else
+      desc="${rest# }"
+    fi
+    [[ -n "$topic" ]] || continue
+    if [[ -n "$desc" ]]; then
+      topics+=("${topic//:/\\:}:${desc//:/\\:}")
+    else
+      topics+=("${topic//:/\\:}")
+    fi
+  done
+
+  (( ${#topics} )) && _describe -t topics 'topic' topics
+}
+
+_dekit_update_versions() {
+  local -a versions=(
+    'latest:Latest stable release'
+    'canary:Latest canary prerelease'
+  )
+  _describe -t versions 'version' versions
+}
+
+_dekit_commands() {
+  local -a commands=(
+    'attach:Attach the terminal to a task screen'
+    'up:Start the runner if needed and the saved and autostart tasks'
+    'down:Stop the runner, keeping the tasks for the next up'
+    'reload:Show what changed in the config, and with --yes take it'
+    'spawn:Add a task at a path and start it'
+    'run:Run a command as a task in the foreground; removed when it exits'
+    'ls:List tasks'
+    'start:Start tasks matching a target'
+    'stop:Unpin and stop tasks; each restarts if something still needs it'
+    'kill:Like stop, but with an immediate hard kill'
+    'veto:Stop tasks and keep them stopped until started again'
+    'restart:Restart tasks matching a target'
+    'wait:Wait until tasks are ready, or until they have exited'
+    'rm:Remove tasks, killing running ones'
+    'why:Explain why a task is (not) running'
+    'screen:Print the current screen of a task'
+    'runner:Manage independent runners'
+    'kernel:Inspect kernel selection and manage the user default'
+    'update:Update dekit and the runners that run it'
+    'mprocs:Run the legacy mprocs CLI'
+    'help:Show a documentation topic, or the index of topics'
+  )
+  _describe -t commands 'command' commands
+}
+
+_dekit_attach() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '--no-start[Fail if the runner is not running instead of starting it]' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_up() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are ready, or done for a job]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_down() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_reload() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-y --yes)'{-y,--yes}'[Take the config changes, keeping what changed here]' \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_spawn() {
+  local -a reply global_opts task_opts
+  typeset -A opt_args
+  _dekit_global_opts
+  global_opts=("${reply[@]}")
+  _dekit_task_create_opts
+  task_opts=("${reply[@]}")
+
+  _arguments -S \
+    "${task_opts[@]}" \
+    "${global_opts[@]}" \
+    '1:target:' \
+    '*::command:_normal'
+}
+
+_dekit_run() {
+  local -a reply global_opts task_opts
+  typeset -A opt_args
+  _dekit_global_opts
+  global_opts=("${reply[@]}")
+  _dekit_task_create_opts
+  task_opts=("${reply[@]}")
+
+  _arguments -S \
+    "${task_opts[@]}" \
+    "${global_opts[@]}" \
+    '1:target:' \
+    '*::command:_normal'
+}
+
+_dekit_ls() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_start() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are ready, or done for a job]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_stop() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are down]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_kill() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are down]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_veto() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are down]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_restart() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '(-w --wait)'{-w,--wait}'[Exit once the tasks are ready, or done for a job]' \
+    '--wait-timeout=[Give up waiting after this duration (e.g. 30s or 5m)]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_wait() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    '--for=[Condition to wait for]:condition:(ready exit)' \
+    '--timeout=[Give up after this duration (e.g. 30s or 5m); 0 checks once]:duration:' \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_rm() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_why() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_screen() {
+  local -a reply
+  typeset -A opt_args
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:target:_dekit_targets'
+}
+
+_dekit_runner_commands() {
+  local -a commands=(
+    'run:Run a runner in the foreground'
+    'start:Start the selected runner'
+    'stop:Stop the selected runner without saving its tasks'
+    'upgrade:Replace the running runner live with its selected kernel'
+    'restart:Restart the runner live, reloading dekit.yaml'
+    'status:Show selected runner status'
+    'list:List published runner records'
+    'clean:Remove stale runtime records'
+  )
+  _describe -t commands 'runner command' commands
+}
+
+_dekit_runner_run() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    '--dir=[Canonical working root this runner manages]:directory:_files -/' \
+    '--log-level=[Diagnostic log level]:level:(off error warn info debug trace)' \
+    "${reply[@]}"
+}
+
+_dekit_runner_start() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_runner_stop() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_runner_upgrade() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    '--binary=[Binary to switch to]:binary:_files' \
+    '--all[Upgrade every runner that runs an older version of this binary]' \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_runner_restart() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_runner_status() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:runner:_dekit_runners'
+}
+
+_dekit_runner_list() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_dekit_runner_clean() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_dekit_runner() {
+  local curcontext="$curcontext"
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -C -S \
+    "${reply[@]}" \
+    '1:runner command:_dekit_runner_commands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      case "${line[1]}" in
+        run) _dekit_runner_run ;;
+        start) _dekit_runner_start ;;
+        stop) _dekit_runner_stop ;;
+        upgrade) _dekit_runner_upgrade ;;
+        restart) _dekit_runner_restart ;;
+        status) _dekit_runner_status ;;
+        list) _dekit_runner_list ;;
+        clean) _dekit_runner_clean ;;
+      esac
+      ;;
+  esac
+}
+
+_dekit_kernel_commands() {
+  local -a commands=(
+    'status:Show the selected and user-default kernels'
+    'set-default:Register the default dekit binary'
+    'clear-default:Clear the registered default binary'
+  )
+  _describe -t commands 'kernel command' commands
+}
+
+_dekit_kernel_status() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_dekit_kernel_set_default() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:binary:_files'
+}
+
+_dekit_kernel_clear_default() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}"
+}
+
+_dekit_kernel() {
+  local curcontext="$curcontext"
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -C -S \
+    "${reply[@]}" \
+    '1:kernel command:_dekit_kernel_commands' \
+    '*::arg:->args'
+
+  case "$state" in
+    args)
+      case "${line[1]}" in
+        status) _dekit_kernel_status ;;
+        set-default) _dekit_kernel_set_default ;;
+        clear-default) _dekit_kernel_clear_default ;;
+      esac
+      ;;
+  esac
+}
+
+_dekit_update() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '1:version:_dekit_update_versions'
+}
+
+_dekit_mprocs() {
+  _arguments -S \
+    '(-c --config)'{-c+,--config=}'[Config path]:path:_files' \
+    '(-s --server)'{-s+,--server=}'[Remote control server address]:address:' \
+    '--ctl=[Send yaml/json encoded command to running mprocs]:yaml:' \
+    '--proc-list-title=[Title for the processes pane]:title:' \
+    '--names=[Names for processes provided by cli arguments, separated by comma]:names:' \
+    '--npm[Run scripts from package.json]' \
+    '--procfile=[Load processes from Procfile]:path:_files' \
+    '--just[Run recipes from justfile]' \
+    '--on-init=[Event to trigger when mprocs starts]:yaml:' \
+    '--on-all-finished=[Event to trigger when all processes are finished]:yaml:' \
+    '--log-dir=[Directory for process log files]:directory:_files -/' \
+    '--log-file=[Process log file path or template]:path:_files' \
+    '--log-mode=[Process log file mode]:mode:(append truncate)' \
+    '--log-level=[Diagnostic log level]:level:(off error warn info debug trace)' \
+    '(- *)'{-h,--help}'[Print help]' \
+    '(- *)'{-V,--version}'[Print version]' \
+    '*:command:_normal'
+}
+
+_dekit_help() {
+  local -a reply
+  _dekit_global_opts
+
+  _arguments -S \
+    "${reply[@]}" \
+    '*:topic:_dekit_help_topics'
+}
+
+_dekit() {
+  local curcontext="$curcontext"
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  local dekit_chdir=""
+
+  _dekit_global_opts
+
+  _arguments -C -S \
+    "${reply[@]}" \
+    '(- *)'{-V,--version}'[Print version]' \
+    '1:command or script file:->cmd_or_file' \
+    '*::arg:->args'
+
+  case "$state" in
+    cmd_or_file)
+      _alternative \
+        'commands:command:_dekit_commands' \
+        'files:script file:_files -g "*.js"'
+      ;;
+    args)
+      dekit_chdir="${opt_args[-C]:-${opt_args[--chdir]}}"
+      case "${line[1]}" in
+        attach) _dekit_attach ;;
+        up) _dekit_up ;;
+        down) _dekit_down ;;
+        reload) _dekit_reload ;;
+        spawn) _dekit_spawn ;;
+        run) _dekit_run ;;
+        ls) _dekit_ls ;;
+        start) _dekit_start ;;
+        stop) _dekit_stop ;;
+        kill) _dekit_kill ;;
+        veto) _dekit_veto ;;
+        restart) _dekit_restart ;;
+        wait) _dekit_wait ;;
+        rm) _dekit_rm ;;
+        why) _dekit_why ;;
+        screen) _dekit_screen ;;
+        runner) _dekit_runner ;;
+        kernel) _dekit_kernel ;;
+        update) _dekit_update ;;
+        mprocs) _dekit_mprocs ;;
+        help) _dekit_help ;;
+        *) _files -g '*.js' ;;
+      esac
+      ;;
+  esac
+}
+
+_dekit "$@"
+
