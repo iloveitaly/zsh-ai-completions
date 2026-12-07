@@ -1,0 +1,342 @@
+#compdef tuicr
+
+_tuicr_tui_options() {
+  reply=(
+    '(-r --revisions)'{-r+,--revisions=}'[Commit range or revset to review]:revset:_tuicr_revisions'
+    '--theme=[Color theme to use]:theme:_tuicr_themes'
+    '--appearance=[Appearance mode used when no explicit theme is set]:mode:(light dark system)'
+    '(-p --path)'{-p+,--path=}'[Filter diff to a specific file or directory]:path:_files'
+    '(-w --working-tree)'{-w,--working-tree}'[Include uncommitted changes]'
+    '--file=[Open a file or directory for annotation without VCS]:path:_files'
+    '--line=[Start with the cursor on this line of the file]:line:'
+    '(-A --all-files)'{-A,--all-files}'[Review every tracked file in the current git repo]'
+    '--stdout[Output to stdout instead of clipboard when exporting]'
+    '--no-update-check[Skip checking for updates on startup]'
+    '--repo-url=[Override the forge repo for PR operations]:url:'
+    '--remote=[Use a named remote fetch URL for PR operations]:remote:_tuicr_remotes'
+  )
+}
+
+_tuicr_review_session_options() {
+  reply=(
+    '--session=[Session slug or path to a session JSON file]:session:_tuicr_sessions'
+    '--repo=[Repo selector used to resolve a local session slug]:repo:_files -/'
+  )
+}
+
+_tuicr_themes() {
+  local -a bundled=(
+    dark light
+    ayu-light ayu-mirage onedark
+    github-light github-dark github-dark-colorblind
+    catppuccin-latte catppuccin-frappe catppuccin-macchiato catppuccin-mocha
+    gruvbox-dark gruvbox-light
+    nord-dark nord-light nord-dark-high-contrast nord-light-high-contrast
+    solarized-light solarized-dark
+    tokyo-night-storm tokyo-night-day
+    everforest-dark everforest-light
+  )
+  local -a themes=()
+  local name file
+  for name in $bundled; do
+    themes+=("${name}:Bundled theme")
+  done
+
+  local theme_dir="${XDG_CONFIG_HOME:-$HOME/.config}/tuicr/themes"
+  if [[ -d $theme_dir ]]; then
+    for file in "$theme_dir"/*(N-.); do
+      name=${file:t:r}
+      if [[ -n $name ]] && (( ! ${bundled[(Ie)$name]} )); then
+        themes+=("${name//:/\\:}:Local theme")
+      fi
+    done
+  fi
+
+  _describe -t themes 'theme' themes
+}
+
+_tuicr_remotes() {
+  (( $+commands[git] )) || return 1
+  local -a remotes
+  remotes=(${(f)"$(git remote 2>/dev/null)"})
+  (( ${#remotes} )) || return 1
+  local -a items=()
+  local remote
+  for remote in $remotes; do
+    [[ -n $remote ]] && items+=("${remote//:/\\:}")
+  done
+  (( ${#items} )) && _describe -t remotes 'git remote' items
+}
+
+_tuicr_revisions() {
+  (( $+commands[git] )) || return 1
+  local -a refs
+  refs=(${(f)"$(git for-each-ref --format='%(refname:short)' refs/heads refs/tags refs/remotes 2>/dev/null)"})
+  (( ${#refs} )) || return 1
+  local -a items=()
+  local ref
+  for ref in $refs; do
+    [[ -n $ref ]] && items+=("${ref//:/\\:}")
+  done
+  (( ${#items} )) && _describe -t revisions 'revision' items
+}
+
+_tuicr_session_slugs() {
+  (( $+commands[tuicr] )) || return 1
+  local -a cmd=(tuicr review list)
+  if (( $+opt_args[--repo] )) && [[ -n ${opt_args[--repo]} ]]; then
+    cmd+=(--repo "${(Q)opt_args[--repo]}")
+  fi
+  local output
+  output="$("${cmd[@]}" 2>/dev/null)" || return 1
+  local -a slugs=()
+  local line trimmed slug
+  local q='"'
+  for line in ${(f)output}; do
+    trimmed=${line#"${line%%[![:space:]]*}"}
+    [[ $trimmed == ${q}slug${q}* ]] || continue
+    slug=${trimmed#${q}slug${q}}
+    slug=${slug#"${slug%%[![:space:]]*}"}
+    [[ $slug == :* ]] || continue
+    slug=${slug#:}
+    slug=${slug#"${slug%%[![:space:]]*}"}
+    [[ $slug == ${q}*${q}* ]] || continue
+    slug=${slug#${q}}
+    slug=${slug%%${q}*}
+    [[ -n $slug ]] && slugs+=("${slug//:/\\:}")
+  done
+  (( ${#slugs} )) && _describe -t sessions 'review session' slugs
+}
+
+_tuicr_sessions() {
+  _alternative \
+    'sessions:review session:_tuicr_session_slugs' \
+    'files:session JSON file:_files -g "*.json"'
+}
+
+_tuicr_review_input() {
+  if compset -P '@'; then
+    _files
+    return
+  fi
+  local ret=1
+  local -a stdin_opt=(
+    '-:Read JSON payload from stdin'
+  )
+  _describe -t stdin 'stdin' stdin_opt && ret=0
+  local expl
+  _wanted file-prefix expl 'file path (prefix with @)' compadd -S '' - '@' && ret=0
+  return ret
+}
+
+_tuicr_commands() {
+  local -a commands=(
+    'tui:Open the interactive TUI'
+    'pr:Review a pull request, merge request, or Gerrit change'
+    'mr:Review a pull request, merge request, or Gerrit change'
+    'review:Inspect or update persisted review sessions'
+    'update:Update the installed tuicr binary'
+  )
+  _describe -t commands 'tuicr command' commands
+}
+
+_tuicr_tui_commands() {
+  local -a commands=(
+    'pr:Review a pull request, merge request, or Gerrit change in the TUI'
+    'mr:Review a pull request, merge request, or Gerrit change in the TUI'
+  )
+  _describe -t commands 'tui command' commands
+}
+
+_tuicr_review_commands() {
+  local -a commands=(
+    'list:List persisted review sessions for a checkout or forge repo'
+    'add:Add a local draft comment to a persisted session'
+    'comments:Print comments stored in a persisted session'
+    'delete:Delete one local draft comment from a persisted session'
+    'clearc:Clear all comments in a persisted session, keeping review marks'
+    'clear:Clear all comments and review marks in a persisted session'
+  )
+  _describe -t commands 'review command' commands
+}
+
+_tuicr_pr() {
+  local -a reply
+  _tuicr_tui_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]' \
+    '1::PR target:'
+}
+
+_tuicr_tui() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_tui_options
+
+  _arguments -C -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]' \
+    '1: :_tuicr_tui_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        pr|mr)
+          _tuicr_pr
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_tuicr_review_list() {
+  _arguments -S \
+    '--repo=[Repo selector such as a checkout path, forge coordinate, or URL]:repo:_files -/' \
+    '--all[List every persisted session, ignoring --repo]' \
+    '(- *)'{-h,--help}'[Print help]'
+}
+
+_tuicr_review_add() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_review_session_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '--input=[JSON payload, @file path, or - for stdin]:input:_tuicr_review_input' \
+    '--type=[Comment classification]:type:(none)' \
+    '--target-file=[File path for a file, line, or range comment]:file:_files' \
+    '--line=[Line number for a line or range comment]:line:' \
+    '--end-line=[End line for a range comment]:end line:' \
+    '--side=[Diff side for line and range comments]:side:(old new)' \
+    '--username=[Author stamped on the new comment]:username:' \
+    '(- *)'{-h,--help}'[Print help]' \
+    '1::comment:'
+}
+
+_tuicr_review_comments() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_review_session_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]'
+}
+
+_tuicr_review_delete() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_review_session_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '--comment-id=[Id of the comment to delete]:comment id:' \
+    '(- *)'{-h,--help}'[Print help]'
+}
+
+_tuicr_review_clearc() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_review_session_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]'
+}
+
+_tuicr_review_clear() {
+  local context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_review_session_options
+
+  _arguments -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]'
+}
+
+_tuicr_review() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+
+  _arguments -C -S \
+    '(- *)'{-h,--help}'[Print help]' \
+    '1: :_tuicr_review_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        list)
+          _tuicr_review_list
+          ;;
+        add)
+          _tuicr_review_add
+          ;;
+        comments)
+          _tuicr_review_comments
+          ;;
+        delete)
+          _tuicr_review_delete
+          ;;
+        clearc)
+          _tuicr_review_clearc
+          ;;
+        clear)
+          _tuicr_review_clear
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_tuicr_update() {
+  _arguments -S \
+    '(- *)'{-h,--help}'[Print help]' \
+    '1::version:'
+}
+
+_tuicr() {
+  local curcontext="$curcontext" context state state_descr line
+  typeset -A opt_args
+  local -a reply
+  _tuicr_tui_options
+
+  _arguments -C -S \
+    "${reply[@]}" \
+    '(- *)'{-h,--help}'[Print help]' \
+    '(- *)'{-V,--version}'[Print version]' \
+    '1: :_tuicr_commands' \
+    '*:: :->args'
+
+  case $state in
+    args)
+      case $line[1] in
+        tui)
+          _tuicr_tui
+          ;;
+        pr|mr)
+          _tuicr_pr
+          ;;
+        review)
+          _tuicr_review
+          ;;
+        update)
+          _tuicr_update
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_tuicr "$@"
+
